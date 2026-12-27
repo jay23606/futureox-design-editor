@@ -25,7 +25,7 @@ export type OperationStatus =
   | { key: 'eyedropperAppliedVariable'; variableName: string }
   | { key: 'eyedropperColorBound'; name: string }
   | { key: 'eyedropperBindUnavailable' | 'eyedropperNoReference' }
-  | { key: 'groupTintConvertBlocked' | 'lockedLayerEditBlocked' | 'prototypeNoFrames' }
+  | { key: 'groupTintConvertBlocked' | 'lockedLayerEditBlocked' | 'prototypeNoFrames' | 'vectorCornerCannotPreserve' }
   | { key: 'pdfFramesExported'; delivered: string; output: 'book' | 'separate'; count: number; rasterCount: number; rasterScale: number }
 export type MessagePresentation = Readonly<{ raw: string; status: OperationStatus }>
 /** Only explicitly tagged producers localize; arbitrary text is never interpreted. */
@@ -156,6 +156,7 @@ export function operationStatusText(raw: string, presentation: MessagePresentati
     case 'imageReduceSelectLayers': return 'Select unlocked image layers.'
     case 'groupTintConvertBlocked': return 'Remove the group tints before converting this group to a frame.'
     case 'lockedLayerEditBlocked': return 'Unlock selected layers and their parents before editing.'
+    case 'vectorCornerCannotPreserve': return 'Vector corner radii cannot be preserved at this position'
     default: return raw
   }
 }
