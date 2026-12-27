@@ -1685,9 +1685,11 @@ export function importFig(bytes: Uint8Array, name = '导入 FIG'): ImportedDesig
     const unresolvedSize = r.size !== undefined && (axis(rawWidth) === undefined || axis(rawHeight) === undefined)
     if (![width, height].every((v) => v >= 0 && v <= 1e7))
       throw new Error('FIG 图层尺寸无效；原文件未修改')
-    const hairline = (kind === 'line' || kind === 'vector') && Math.max(width, height) > 0 && Math.min(width, height) < 0.01
-    const zeroLine = hairline
-    const n = node(zeroLine ? 'vector' : kind, 0, 0, Math.max(0.01, width), Math.max(0.01, height))
+    // Positive VECTOR sizes scale the network's normalized coordinates.
+    const vectorBox = r.type === 'VECTOR' && width > 0 && height > 0
+    const zeroLine = !vectorBox && (kind === 'line' || kind === 'vector') && Math.max(width, height) > 0 && Math.min(width, height) < 0.01
+    const floor = vectorBox ? 0 : 0.01
+    const n = node(zeroLine ? 'vector' : kind, 0, 0, Math.max(floor, width), Math.max(floor, height))
     if (zeroLine) {
       // The model requires a positive layout box; keep the authored path itself
       // exact instead of turning a horizontal/vertical line into a diagonal.
@@ -1699,7 +1701,7 @@ export function importFig(bytes: Uint8Array, name = '导入 FIG'): ImportedDesig
     }
     n.id = ids.get(key)!
     if (unresolvedSize) figNote(receipts, n.id, `size=${String(rawWidth)},${String(rawHeight)}`)
-    else if (!zeroLine && (width < 0.01 || height < 0.01)) figNote(receipts, n.id, `size=${width},${height}`)
+    else if (!zeroLine && (width < floor || height < floor)) figNote(receipts, n.id, `size=${width},${height}`)
     n.name = r.name || r.type
     const unresolvedTransform = r.transform != null && ['m00', 'm01', 'm10', 'm11'].every(k => Number.isNaN(r.transform[k]))
     const sourceTransform: Matrix = unresolvedTransform
