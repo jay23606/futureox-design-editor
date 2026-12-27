@@ -3,6 +3,7 @@ import { AppSelect } from './AppSelect'
 import { useId, useMemo } from 'react'
 import { jumpToNode } from './canvas-navigation'
 import { DraftInput } from './DraftInput'
+import { useEditorReadOnly } from './editor-selectors'
 import type { Editor } from './engine'
 import { isEffectivelyLocked } from './layer-lock'
 import { validFlowName, type DesignDocument } from './model'
@@ -25,9 +26,10 @@ export function PrototypeFlowsPanel({ editor, doc, pageId, selection, onPreview 
   const en = locale === 'en'
   const title = en ? 'Prototype flows' : '原型流程'
   const id = useId()
+  const editorReadOnly = useEditorReadOnly(editor)
   const flows = useMemo(() => prototypeFlowsOnPage(doc, pageId), [doc, pageId])
   const parents = editor.parentMap()
-  const readOnly = editor.readOnly || isProtectedPage(doc, pageId)
+  const readOnly = editorReadOnly || isProtectedPage(doc, pageId)
   const selected = selection.length === 1 ? doc.nodes[selection[0]] : undefined
   const canAdd = !readOnly && selected?.kind === 'frame' && !selected.componentSet && !isEffectivelyLocked(doc, selected.id, parents) &&
     !flows.some(flow => flow.startNode === selected.id) &&

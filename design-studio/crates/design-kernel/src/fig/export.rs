@@ -699,7 +699,13 @@ fn path_to_stroke_network(path: &Path) -> Network {
         });
         idx
     };
-    for cmd in expand_arc_commands(path) {
+    let mut commands = expand_arc_commands(path);
+    // A lone vertex has no stroke in a FIG network. A zero-length edge
+    // keeps the cap of a single-point path at its authored position.
+    if let [Command::Move(p)] = commands.as_slice() {
+        commands.push(Command::Line(*p));
+    }
+    for cmd in commands {
         match cmd {
             Command::Move(p) => {
                 let v = add_v(&mut vertices, p);
@@ -2685,6 +2691,9 @@ impl<'a> FigExporter<'a> {
         // Vector geometry / network blobs
         let mut endpoint_styles: Option<(Vec<u32>, Vec<Value>)> = None;
         if fig_type == "VECTOR" {
+            // The blob uses layer coordinates. Matching even subpixel extents
+            // keeps the FIG size / normalizedSize scale at one on both axes.
+            let normalized_size = json!({ "x": n.width, "y": n.height });
             // Legacy diagonal line nodes without a network still need their
             // real box diagonal instead of becoming a horizontal 0-height line.
             let synthetic_line = (n.kind == "line"
@@ -2737,10 +2746,7 @@ impl<'a> FigExporter<'a> {
                     "vectorData".into(),
                     json!({
                         "vectorNetworkBlob": net_blob_id,
-                        "normalizedSize": {
-                            "x": n.width.max(0.01),
-                            "y": n.height.max(0.01),
-                        },
+                        "normalizedSize": normalized_size,
                     }),
                 );
                 if !path.commands.is_empty() {
@@ -2801,10 +2807,7 @@ impl<'a> FigExporter<'a> {
                 )?);
                 let mut vector_data = json!({
                     "vectorNetworkBlob": blob_id,
-                    "normalizedSize": {
-                        "x": n.width.max(0.01),
-                        "y": n.height.max(0.01),
-                    },
+                    "normalizedSize": normalized_size,
                 });
                 if let Some((_, table)) = &vertex_styles {
                     vector_data["styleOverrideTable"] = Value::Array(table.clone());
@@ -2827,10 +2830,7 @@ impl<'a> FigExporter<'a> {
                 };
                 let mut vector_data = json!({
                     "vectorNetworkBlob": net_blob_id,
-                    "normalizedSize": {
-                        "x": n.width.max(0.01),
-                        "y": n.height.max(0.01),
-                    },
+                    "normalizedSize": normalized_size,
                 });
                 if let Some(table) = style_table {
                     vector_data["styleOverrideTable"] = Value::Array(table);

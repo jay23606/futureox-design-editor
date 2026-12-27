@@ -234,43 +234,123 @@ function patternSourceRefs(document: DesignDocument): Set<string> {
   return refs
 }
 
+function collectSourcePatternDependencies(source: DesignDocument, seedIds: readonly string[]): Set<string> {
+  const included = new Set<string>()
+  const addSubtree = (id: string) => {
+    if (included.has(id)) return
+    const n = source.nodes[id]
+    if (!n) return
+    included.add(id)
+    for (const childId of n.children) addSubtree(childId)
+    if (n.instance?.componentId) addSubtree(n.instance.componentId)
+    if (n.instance?.slotContents) {
+      for (const slotRoots of Object.values(n.instance.slotContents)) {
+        for (const rootId of slotRoots) addSubtree(rootId)
+      }
+    }
+  }
+  const refs = new Set<string>()
+  const scanPaints = (value: unknown) => {
+    if (!Array.isArray(value)) return
+    for (const paint of value) {
+      if (paint && typeof paint === 'object' && (paint as { kind?: unknown }).kind === 'pattern' &&
+          typeof (paint as { sourceNodeId?: unknown }).sourceNodeId === 'string') {
+        refs.add((paint as { sourceNodeId: string }).sourceNodeId)
+      }
+    }
+  }
+  const scanStrokes = (value: unknown) => {
+    if (!Array.isArray(value)) return
+    for (const stroke of value) if (stroke && typeof stroke === 'object') scanPaints([(stroke as { paint?: unknown }).paint])
+  }
+  for (const id of seedIds) addSubtree(id)
+  const scanned = new Set<string>()
+  const styles = source.designSystem?.styles ?? {}
+  for (;;) {
+    let added = false
+    for (const id of [...included]) {
+      if (scanned.has(id)) continue
+      scanned.add(id)
+      const n = source.nodes[id]
+      if (!n) continue
+      scanPaints(n.fills); scanStrokes(n.strokes)
+      for (const override of Object.values(n.instance?.overrides ?? {})) {
+        scanPaints(override.fills); scanStrokes(override.strokes)
+      }
+      for (const styleId of Object.values(n.styleRefs ?? {})) {
+        const style = styles[styleId]
+        if (style?.kind === 'paint') scanPaints(style.value)
+        if (style?.strokes) scanStrokes(style.strokes)
+      }
+    }
+    for (const refId of refs) {
+      if (!included.has(refId) && source.nodes[refId]) {
+        addSubtree(refId)
+        added = true
+      }
+    }
+    if (!added) break
+  }
+  return refs
+}
+
 /** A hidden dependency changes the pattern pixels. Keep required sources on
  * a separate page, leaving the user-selected page's roots unchanged. */
 function selectedWithPatternSources(source: DesignDocument, nodeIds: string[], name: string, pageId?: string) {
-  const initial = selectedLayerDocument(source, nodeIds, name, pageId)
-  const originalNodes = new Set(Object.keys(initial.document.nodes))
-  const originalRoots = new Set(initial.document.pages[0].children)
-  if ([...patternSourceRefs(initial.document)].every(id => !!initial.document.nodes[id])) return { ...initial, originalNodes }
-  let result = initial
-  const roots = new Set(nodeIds), dependencies = new Set<string>()
   const parents = allParents(source)
   const selectedAncestors = new Set<string>()
+  const selectedSubtree = new Set<string>()
+  const markSelectedSubtree = (id: string) => {
+    if (selectedSubtree.has(id)) return
+    const n = source.nodes[id]
+    if (!n) return
+    selectedSubtree.add(id)
+    for (const childId of n.children) markSelectedSubtree(childId)
+  }
   for (const root of nodeIds) {
+    markSelectedSubtree(root)
     let cursor = parents.get(root)
     while (cursor && source.nodes[cursor] && !selectedAncestors.has(cursor)) {
       selectedAncestors.add(cursor); cursor = parents.get(cursor)
     }
   }
+  const roots = new Set(nodeIds), dependencies = new Set<string>()
   const lifted: Record<string, DesignNode> = {}
+  const addDependency = (id: string) => {
+    const n = source.nodes[id]
+    if (!n || selectedAncestors.has(id) || roots.has(id))
+      throw new Error(exportMessage('patternSourceInvalid'))
+    roots.add(id); dependencies.add(id)
+    if (roots.size > 1000) throw new Error(exportMessage('patternSourceLimit'))
+    const modes = effectiveVariableModesForNode(source, id, parents)
+    const inherited = Object.fromEntries(Object.entries(modes).filter(([collection, mode]) =>
+      Object.hasOwn(n.variableModes ?? {}, collection) || mode !== source.designSystem?.activeModes?.[collection]))
+    if (Object.keys(inherited).length) lifted[id] = { ...n, variableModes: inherited }
+  }
+  for (const refId of collectSourcePatternDependencies(source, nodeIds)) {
+    if (!selectedSubtree.has(refId) && !roots.has(refId)) addDependency(refId)
+  }
+  const initialSource = Object.keys(lifted).length ? { ...source, nodes: { ...source.nodes, ...lifted } } : source
+  let result = selectedLayerDocument(initialSource, [...roots], name, pageId)
   for (;;) {
     const missing = [...patternSourceRefs(result.document)].filter(id => !result.document.nodes[id])
     if (!missing.length) break
-    for (const id of missing) {
-      const n = source.nodes[id]
-      if (!n || selectedAncestors.has(id) || roots.has(id))
-        throw new Error(exportMessage('patternSourceInvalid'))
-      roots.add(id); dependencies.add(id)
-      if (roots.size > 1000) throw new Error(exportMessage('patternSourceLimit'))
-      const modes = effectiveVariableModesForNode(source, id, parents)
-      const inherited = Object.fromEntries(Object.entries(modes).filter(([collection, mode]) =>
-        Object.hasOwn(n.variableModes ?? {}, collection) || mode !== source.designSystem?.activeModes?.[collection]))
-      if (Object.keys(inherited).length) lifted[id] = { ...n, variableModes: inherited }
-    }
-    result = selectedLayerDocument(Object.keys(lifted).length ? { ...source, nodes: { ...source.nodes, ...lifted } } : source, [...roots], name, initial.sourcePage?.id)
+    for (const id of missing) addDependency(id)
+    result = selectedLayerDocument(Object.keys(lifted).length ? { ...source, nodes: { ...source.nodes, ...lifted } } : source, [...roots], name, result.sourcePage?.id)
   }
+  const originalRoots = new Set(result.document.pages[0].children.filter(id => !dependencies.has(id)))
+  const originalNodes = new Set<string>()
+  const markOriginal = (id: string) => {
+    if (originalNodes.has(id)) return
+    const n = result.document.nodes[id]
+    if (!n) return
+    originalNodes.add(id)
+    for (const childId of n.children) markOriginal(childId)
+  }
+  for (const rootId of originalRoots) markOriginal(rootId)
   if (dependencies.size) {
     const page = result.document.pages[0]
-    if ([...originalRoots].some(id => !page.children.includes(id))) throw new Error(exportMessage('patternSourceReplaceRoot'))
+    if (!originalRoots.size) throw new Error(exportMessage('patternSourceReplaceRoot'))
     const extraRoots = page.children.filter(id => !originalRoots.has(id))
     page.children = page.children.filter(id => originalRoots.has(id))
     if (extraRoots.length) result.document.pages.push({ id: uid(), name: 'Pattern sources', children: extraRoots, background: '#f5f5f5' })
