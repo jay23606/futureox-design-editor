@@ -148,9 +148,15 @@ describe('#7473 Sketch detach, stack commands/readOnly, and multi-edit variants'
     comp.component = { variants: {}, properties: {} }
     doc.nodes[comp.id] = comp
     doc.pages[0].children.push(comp.id)
-    const libInstId = Components.insertInstance(doc, comp.id, libPage.id, { x: 20, y: 20 })
-    const intInstId = Components.insertInstance(doc, comp.id, intPage.id, { x: 20, y: 20 })
-    const auxInstId = Components.insertInstance(doc, comp.id, auxPage.id, { x: 20, y: 20 })
+    const seedProtectedInstance = (targetPage: typeof libPage) => {
+      const id = Components.insertInstance(doc, comp.id, doc.pages[0].id, { x: 20, y: 20 })
+      doc.pages[0].children = doc.pages[0].children.filter(childId => childId !== id)
+      targetPage.children.push(id)
+      return id
+    }
+    const libInstId = seedProtectedInstance(libPage)
+    const intInstId = seedProtectedInstance(intPage)
+    const auxInstId = seedProtectedInstance(auxPage)
 
     // Stack on protected library page
     const libStack = node('frame', 200, 0, 200, 80)
