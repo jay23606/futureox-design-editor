@@ -2304,7 +2304,7 @@ const InspectorContent = memo(function InspectorContent({ editor, blurEffectInde
           {n.effects.map((fx, i) => <PaintRowShell key={`${uiMode}:${fx.id}`} {...paintRowProps('effects', i, fx.id)}>
           {nativeBlurSettings(fx.kind) || usesSketchRamp(fx) ?
             <LiveBlurEffectPanel editor={editor} activeNodeId={activeNodeId} page={s.page} documentId={s.doc.id} effectId={fx.id}
-              effect={fx} layer={n}
+              effect={fx} layer={n} disabled={propertyEditBlocked}
               label={uiMode === 'sketch' && isMotionZoomBlur(fx.kind) ? '运动和缩放模糊' :
                 uiMode === 'sketch' && fx.kind === 'gaussian-blur' ? effects.blur : effects[fx.kind]}
               sketchModes={usesSketchRamp(fx) || fx.kind === 'gaussian-blur' || (uiMode === 'sketch' && isSketchProgressiveBlur(fx.kind))}
