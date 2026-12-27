@@ -5,7 +5,7 @@
     "design-studio/crates/design-gpu/src/compositor.rs": 3260,
     "design-studio/crates/design-gpu/src/device.rs": 4083,
     "design-studio/crates/design-kernel/src/dirty_region.rs": 3238,
-    "design-studio/crates/design-kernel/src/fig.rs": 3897,
+    "design-studio/crates/design-kernel/src/fig.rs": 3894,
     "design-studio/crates/design-kernel/src/fig/components.rs": 3936,
     "design-studio/crates/design-kernel/src/fig/export.rs": 4365,
     "design-studio/crates/design-kernel/src/font.rs": 4963,
