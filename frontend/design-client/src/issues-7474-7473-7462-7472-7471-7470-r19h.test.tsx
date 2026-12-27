@@ -577,7 +577,7 @@ describe('#7472 Eyedropper color variables and useColorVariableBinding', () => {
     expect(sketchRes.status, sketchRes.status === 'rejected' ? sketchRes.message : '').toBe('committed')
     expect(editor.state.doc.nodes[effOnly.id].styleRefs?.effects).toBe('st_eff')
     expect(editor.state.doc.nodes[effOnly.id].sketchLayerStyleOverridden).toBeUndefined()
-    expect(editor.state.doc.nodes[sketchStyled.id].styleRefs).toBeUndefined()
+    expect(editor.state.doc.nodes[sketchStyled.id].styleRefs).toEqual({ fills: 'st_fill' })
     expect(editor.state.doc.nodes[sketchStyled.id].sketchLayerStyleOverridden).toBe(true)
   })
 

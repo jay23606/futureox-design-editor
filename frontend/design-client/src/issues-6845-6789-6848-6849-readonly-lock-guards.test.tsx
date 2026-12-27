@@ -708,14 +708,30 @@ describe('#6849 P1: tryDeleteActiveMaterialStop & gradient stop ancestor-lock an
     expect(editor.state.sketchFadeEdit).toEqual({ id: child.id, stop: 1 })
     expect(editor.state.version).toBe(versionBefore)
 
-    // 3. Gradient stop deletion rejected cleanly without shifting selectedStop.
+    // 3. Gradient stop editing rejects ancestor-locked targets on entry (#7955)
+    // and rejects stop deletion when locked mid-session without shifting selectedStop.
     beginGradientCanvasEdit(editor, child.id, child.fills[0].id, 1)
+    expect(gradientCanvasEdit()).toBeNull()
+    expect(tryDeleteActiveGradientStop(editor)).toBe(false)
+    expect(tryDeleteActiveMaterialStop(editor)).toBe(false)
+    expect(handleGradientCanvasKey(editor, { key: 'Backspace', shiftKey: false, altKey: false, ctrlKey: false, metaKey: false })).toBe(false)
+    expect(editor.state.doc.nodes[child.id].fills[0].stops).toHaveLength(3)
+    expect(editor.state.version).toBe(versionBefore)
+
+    // Mid-session ancestor lock also preserves stops and selectedStop without swallowing Backspace.
+    const parentId = editor.parentMap().get(child.id)
+    expect(parentId).toBeDefined()
+    if (parentId) editor.change('Unlock parent', d => { d.nodes[parentId].locked = false })
+    beginGradientCanvasEdit(editor, child.id, child.fills[0].id, 1)
+    expect(gradientCanvasEdit()?.selectedStop).toBe(1)
+    if (parentId) editor.change('Relock parent', d => { d.nodes[parentId].locked = true })
+    const relockedVersion = editor.state.version
     expect(tryDeleteActiveGradientStop(editor)).toBe(false)
     expect(tryDeleteActiveMaterialStop(editor)).toBe(false)
     expect(handleGradientCanvasKey(editor, { key: 'Backspace', shiftKey: false, altKey: false, ctrlKey: false, metaKey: false })).toBe(false)
     expect(editor.state.doc.nodes[child.id].fills[0].stops).toHaveLength(3)
     expect(gradientCanvasEdit()?.selectedStop).toBe(1)
-    expect(editor.state.version).toBe(versionBefore)
+    expect(editor.state.version).toBe(relockedVersion)
   })
 
   test('read-only mode blocks blur/fade/gradient stop deletion without swallowing key or shifting focus', () => {
@@ -738,6 +754,15 @@ describe('#6849 P1: tryDeleteActiveMaterialStop & gradient stop ancestor-lock an
     expect(editor.state.doc.nodes[child.id].sketchFade?.stops).toHaveLength(3)
 
     beginGradientCanvasEdit(editor, child.id, child.fills[0].id, 1)
+    expect(gradientCanvasEdit()).toBeNull()
+    expect(tryDeleteActiveGradientStop(editor)).toBe(false)
+    expect(editor.state.doc.nodes[child.id].fills[0].stops).toHaveLength(3)
+
+    // Mid-session read-only restriction also preserves stops and selectedStop without swallowing Backspace.
+    editor.setMutationRestriction(undefined, 'figma-dev')
+    beginGradientCanvasEdit(editor, child.id, child.fills[0].id, 1)
+    expect(gradientCanvasEdit()?.selectedStop).toBe(1)
+    editor.setMutationRestriction('开发模式只能查看，不能修改文档', 'figma-dev')
     expect(tryDeleteActiveGradientStop(editor)).toBe(false)
     expect(gradientCanvasEdit()?.selectedStop).toBe(1)
     expect(editor.state.doc.nodes[child.id].fills[0].stops).toHaveLength(3)
