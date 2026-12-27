@@ -119,6 +119,15 @@
     > .app-select > .app-select-trigger { width: 100%; height: 28px; min-height: 28px; }
   }
   .remote-actions { display: flex; justify-content: flex-end; gap: 8px; }
+  .remote-actions button.danger:not(:disabled) {
+    background: var(--workspace-danger, #d92d20);
+    border-color: var(--workspace-danger, #d92d20);
+    color: #ffffff;
+  }
+  .remote-actions button.danger:not(:disabled):hover {
+    background: color-mix(in srgb, var(--workspace-danger, #d92d20) 88%, #000000);
+    border-color: color-mix(in srgb, var(--workspace-danger, #d92d20) 88%, #000000);
+  }
   .primary:not(:disabled) { background-color: #595bff; }
 }
 

@@ -939,6 +939,7 @@ const InspectorContent = memo(function InspectorContent({ editor, blurEffectInde
     count: field === 'fills' ? fillRows.length : n[field].length,
     itemId: id,
     selected: paintRow?.field === field && paintRow.id === id,
+    disabled: propertyEditBlocked || layerLocked,
     onSelect: (next: string) => setPaintRow({ field, id: next }),
     onReorder: (from: number, to: number) => rowEdit((node, doc) => {
       if (field === 'effects') moveEffectRow(node, from, to)
