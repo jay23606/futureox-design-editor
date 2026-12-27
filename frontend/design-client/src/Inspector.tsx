@@ -2539,7 +2539,7 @@ const InspectorContent = memo(function InspectorContent({ editor, blurEffectInde
                     },label)}/>
                 })}
               </div>}
-              {fx.kind === 'shader' && fx.shader && <ShaderControls shader={fx.shader} width={Math.min(n.width, 240)} height={Math.min(n.height, 140)}
+              {fx.kind === 'shader' && fx.shader && <ShaderControls editor={editor} disabled={propertyEditBlocked || layerLocked || editor.interactionActive} shader={fx.shader} width={Math.min(n.width, 240)} height={Math.min(n.height, 140)}
                 onChange={next => update(node => { const current = node.effects[i]; if (current) current.shader = next }, '修改着色器效果')} />}
               {fx.zoomBlur && <div className="field-grid effect-fields">
                 <NumberField label={tr('缩放模糊强度')} historyLabel="缩放模糊强度" unit="number" diagnosticFamily={2} min={0} max={1000} value={fx.zoomBlur.amount} onChange={v=>update(n=>{n.effects[i].zoomBlur!.amount=v})}/>

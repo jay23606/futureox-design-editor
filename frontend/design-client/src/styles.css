@@ -6654,3 +6654,122 @@ html[data-reduced-motion="true"] :is(
 .sketch-library-unlink-banner { display: flex; gap: 8px; align-items: center; }
 .sketch-library-update-group .sketch-library-update-notice { height: 28px; white-space: nowrap; }
 .sketch-multi-style { display: grid; gap: 6px; }
+
+/* Custom WGSL shader parameter rows: keep uniform labels and ColorInput swatches in separate non-overlapping tracks. */
+.shader-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin-top: 6px;
+}
+.shader-controls .labeled-select {
+  margin-top: 0;
+  min-width: 0;
+}
+.shader-controls .labeled-select > span {
+  flex: 0 0 auto;
+}
+.shader-controls .labeled-select > input {
+  flex: 1 1 0;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+.shader-uniforms {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--workspace-border, #e5e7eb);
+  border-radius: 6px;
+}
+.shader-uniforms > legend {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 0 4px;
+  color: var(--workspace-muted, #5d6673);
+}
+.shader-uniform-field {
+  display: grid;
+  grid-template-columns: minmax(44px, 68px) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 10px;
+  color: var(--workspace-muted, #5d6673);
+}
+.shader-uniform-field > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shader-uniform-field > input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.shader-uniform-field > .color-input {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+}
+.shader-uniform-field > .color-input > .color-swatch-trigger {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  padding: 0;
+}
+.shader-uniform-field > .color-input > input {
+  flex: 1 1 0;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+.shader-uniform-field > .color-input > button:not(.color-swatch-trigger) {
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  padding: 2px;
+}
+.shader-uniform-vector {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  font-size: 10px;
+  color: var(--workspace-muted, #5d6673);
+}
+.shader-uniform-vector > span:first-child {
+  flex: 1 0 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shader-uniform-vector > input {
+  flex: 1 1 36px;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.shader-source {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.shader-source textarea {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  resize: vertical;
+}
