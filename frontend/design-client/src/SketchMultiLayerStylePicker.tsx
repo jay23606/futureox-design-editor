@@ -6,6 +6,7 @@ import { emptySystem } from './design-system'
 import type { Editor } from './engine'
 import { allParents } from './geometry'
 import { isEffectivelyLocked } from './layer-lock'
+import { isCompositionKey } from './modal-keyboard'
 import { uid, type DesignDocument, type DesignNode } from './model'
 import { commitPendingEdits } from './pending-edits'
 import { createProtectedNodeScope, isProtectedPage, protectedNodeReason } from './protected-node'
@@ -340,7 +341,7 @@ function SketchMultiStylePicker({ editor, nodes, kind }: { editor: Editor; nodes
           aria-label={kind === 'text' ? (en ? 'Text style name' : '字符样式名称') : (en ? 'Layer style name' : '图层样式名称')}
           value={name} maxLength={200} disabled={blocked}
           onChange={event => setName(event.target.value)}
-          onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setCreating(false) } }} />
+          onKeyDown={event => { if (event.key === 'Escape' && !isCompositionKey(event.nativeEvent)) { event.stopPropagation(); setCreating(false) } }} />
         <button type="submit" disabled={blocked || !name.trim()}>{en ? 'Save' : '保存'}</button>
         <button type="button" onClick={() => setCreating(false)}>{en ? 'Cancel' : '取消'}</button>
       </form>

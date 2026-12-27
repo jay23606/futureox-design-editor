@@ -6,7 +6,7 @@ import { emptySystem } from './design-system'
 import type { Editor } from './engine'
 import { allParents } from './geometry'
 import { isEffectivelyLocked } from './layer-lock'
-import { menuOverlayOwnsEscape, modalPopoverOwnsNode } from './modal-keyboard'
+import { isCompositionKey, menuOverlayOwnsEscape, modalPopoverOwnsNode } from './modal-keyboard'
 import { type DesignDocument, type DesignNode, uid } from './model'
 import { commitPendingEdits } from './pending-edits'
 import { createProtectedNodeScope, isProtectedPage, protectedNodeReason } from './protected-node'
@@ -323,7 +323,7 @@ export function SketchLayerStyle({ editor, node }: { editor: Editor; node: Desig
       <input autoFocus aria-label={isText ? (en ? 'Text style name' : '字符样式名称') : (en ? 'Layer style name' : '图层样式名称')} value={name} maxLength={200}
         onChange={event => setName(event.target.value)}
         onKeyDown={event => {
-          if (event.key === 'Escape') { event.stopPropagation(); setCreating(false) }
+          if (event.key === 'Escape' && !isCompositionKey(event.nativeEvent)) { event.stopPropagation(); setCreating(false) }
         }} />
       <button type="submit" disabled={!name.trim() || !canEdit()}>{en ? 'Save' : '保存'}</button>
     </form>}
