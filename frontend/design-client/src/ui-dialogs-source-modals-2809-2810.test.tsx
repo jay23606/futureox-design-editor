@@ -473,7 +473,7 @@ test('#2810.3 PluginPanel runs multi-command codegen directly, dismisses pending
   expect(mount.querySelector('[role="alert"]')?.textContent).toBe('插件压缩包不是有效的 ZIP 文件')
 
   // WidgetCatalog renders interactive Run buttons and unique keys for duplicate widget IDs.
-  interfacePreference.set({ locale: 'en' })
+  interfacePreference.set({ locale: 'en', uiMode: 'figma' })
   const onRunWidget = vi.fn()
   const widgetManifest = JSON.stringify({
     name: 'Weather Widget',
@@ -500,9 +500,9 @@ test('#2810.3 PluginPanel runs multi-command codegen directly, dismisses pending
     <WidgetCatalog desktop={widgetDesktop} onOpenPlugins={() => {}} onRunWidget={onRunWidget} onClose={() => {}} />,
   ))
   await act(async () => { await Promise.resolve(); await Promise.resolve() })
-  const items = [...mount.querySelectorAll('.plugin-local-list li')]
+  const items = [...document.body.querySelectorAll('.plugin-local-list li')]
   expect(items).toHaveLength(2)
-  const runButtons = [...mount.querySelectorAll<HTMLButtonElement>('.plugin-local-list li button')]
+  const runButtons = [...document.body.querySelectorAll<HTMLButtonElement>('.plugin-local-list li button')]
   expect(runButtons).toHaveLength(2)
   await act(async () => { runButtons[1].click() })
   expect(onRunWidget).toHaveBeenCalledWith('00000000-0000-0000-0000-000000000012')
