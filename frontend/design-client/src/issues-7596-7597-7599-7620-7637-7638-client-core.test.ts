@@ -568,7 +568,7 @@ describe('#7620 sketch-path-commands.ts instanceOrigin guards, cleanup pipeline,
     doc.nodes[consumer.id] = consumer
     doc.nodes[slice.id] = slice
     doc.pages[0].children = [survivor.id, victimWithPattern.id, victimWithRefs.id, consumer.id, slice.id]
-    setSliceLayerMode(doc, slice, 'included')
+    setSliceLayerMode(doc, slice, 2)
     setSliceIncludedLayerIds(doc, slice, [survivor.id, victimWithRefs.id])
     writeDevMeasures(doc, [
       { id: 'dm-valid', pageId: doc.pages[0].id, from: { x: 0, y: 0 }, to: { x: 20, y: 0 } },
@@ -618,7 +618,7 @@ describe('#7620 sketch-path-commands.ts instanceOrigin guards, cleanup pipeline,
     doc.nodes[v2.id] = v2
     doc.nodes[slice.id] = slice
     doc.pages[0].children = [v1.id, v2.id, slice.id]
-    setSliceLayerMode(doc, slice, 'included')
+    setSliceLayerMode(doc, slice, 2)
     setSliceIncludedLayerIds(doc, slice, [v1.id, v2.id])
     writeDevMeasures(doc, [
       { id: 'dm-keep', pageId: doc.pages[0].id, from: { x: 0, y: 0 }, to: { x: 10, y: 0 } },
@@ -678,7 +678,7 @@ describe('#7637 property-clipboard.ts schema promotion, page variableModes, layo
     const src = blank('Rich Source')
     src.schemaVersion = 39
     const sys = (src.designSystem = emptySystem())
-    sys.collections.c1 = { id: 'c1', name: 'Theme', modes: ['Light', 'Dark'] }
+    sys.collections.c1 = { name: 'Theme', modes: ['Light', 'Dark'], defaultMode: 'Light' }
     const n = node('rectangle', 0, 0, 100, 100)
     const imgPaint = paint('#ffffff', 'image')
     imgPaint.image = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
@@ -706,9 +706,8 @@ describe('#7637 property-clipboard.ts schema promotion, page variableModes, layo
     const src = blank('Page Modes')
     src.schemaVersion = 6
     const sys = (src.designSystem = emptySystem())
-    sys.collections.c1 = { id: 'c1', name: 'Theme', modes: ['Light', 'Dark'] }
+    sys.collections.c1 = { name: 'Theme', modes: ['Light', 'Dark'], defaultMode: 'Light' }
     sys.variables.v1 = {
-      id: 'v1',
       name: 'Brand',
       collection: 'c1',
       kind: 'color',
@@ -950,8 +949,8 @@ describe('#7638 figma-object-commands.ts deleteContents cleanup/guards, locked t
     const doc1 = blank('Recreate Missing')
     doc1.schemaVersion = 38
     const sys = (doc1.designSystem = emptySystem())
-    sys.collections.c1 = { id: 'c1', name: 'C', modes: ['M'] }
-    sys.variables.v1 = { id: 'v1', name: 'Fill', collection: 'c1', kind: 'color', values: { M: '#ff0000' } }
+    sys.collections.c1 = { name: 'C', modes: ['M'], defaultMode: 'M' }
+    sys.variables.v1 = { name: 'Fill', collection: 'c1', kind: 'color', values: { M: '#ff0000' } }
     const orphanInst = node('frame', 40, 40, 120, 60)
     orphanInst.opacity = 0.45
     orphanInst.blend = 'multiply'

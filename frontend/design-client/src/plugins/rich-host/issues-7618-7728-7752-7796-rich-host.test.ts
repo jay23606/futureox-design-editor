@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { strToU8, zipSync } from 'fflate'
+import { createClip } from '../../animation'
 import { readDevMeasures, writeDevMeasures } from '../../dev-measures'
 import { Editor } from '../../engine'
 import { validate_document_json } from '../../generated/design-kernel/design_kernel'
@@ -154,17 +155,15 @@ describe('#7618 Sketch native geometry guards, cleanup, and transform fidelity',
       children: [libRect.id, libFrame.id],
     })
     doc.designSystem = {
-      ...(doc.designSystem ?? { styles: {}, collections: {}, variables: {} }),
+      ...(doc.designSystem ?? { styles: {}, collections: {}, variables: {}, activeModes: {} }),
       libraries: {
         'ext-lib-1': {
-          id: 'ext-lib-1',
           name: 'Ext Lib',
+          version: 1,
+          digest: 'ext-lib-1-digest',
           pageId: libPageId,
-          importedAt: 1,
           componentIds: [],
-          styleIds: [],
-          collectionIds: [],
-          variableIds: [],
+          nodeMap: {},
         },
       },
     }
@@ -174,7 +173,7 @@ describe('#7618 Sketch native geometry guards, cleanup, and transform fidelity',
     const inst = node('frame', 100, 0, 80, 80)
     inst.instance = { componentId: master.id, overrides: {}, propertyValues: {} }
     const instChild = node('rectangle', 10, 10, 30, 30)
-    instChild.instanceOrigin = { owner: inst.id, key: 'child-1' }
+    instChild.instanceOrigin = { owner: inst.id, key: 'child-1', source: master.id }
     inst.children = [instChild.id]
     for (const item of [master, inst, instChild]) doc.nodes[item.id] = item
     doc.pages[0].children = [master.id, inst.id]
@@ -253,24 +252,15 @@ describe('#7618 Sketch native geometry guards, cleanup, and transform fidelity',
     doc.prototype = {
       flows: [{ id: 'f1', name: 'Flow 1', startNode: target.id }],
       interactions: {
-        [target.id]: [{ id: 'i1', trigger: 'click', actions: [{ kind: 'navigate', target: keep.id }] }],
-        [keep.id]: [{ id: 'i2', trigger: 'click', actions: [{ kind: 'navigate', target: target.id }] }],
+        [target.id]: [{ trigger: 'click', actions: [{ kind: 'navigate', target: keep.id }] }],
+        [keep.id]: [{ trigger: 'click', actions: [{ kind: 'navigate', target: target.id }] }],
       },
     }
     writeDevMeasures(doc, [
       { id: 'm-orphan', pageId: uid(), from: { x: 0, y: 0 }, to: { x: 40, y: 0 } },
       { id: 'm-valid', pageId: doc.pages[0].id, from: { x: 0, y: 0 }, to: { x: 40, y: 0 } },
     ])
-    doc.animations = [{
-      id: 'c1',
-      name: 'Clip',
-      duration: 1000,
-      loop: false,
-      tracks: [{
-        nodeId: target.id,
-        keyframes: [{ time: 0, easing: 'linear', value: { x: 10, y: 20, width: 60, height: 40, rotation: 0, opacity: 1 } }],
-      }],
-    }]
+    doc.animations = [createClip(doc, doc.pages[0].id, [target.id])]
     doc.reviews = [
       { id: 'rev-ann', pageId: doc.pages[0].id, nodeId: target.id, kind: 'annotation', position: { x: 5, y: 5 }, resolved: false, messages: [{ id: 'msg1', author: 'A', text: 'note', createdAt: 1 }] },
       { id: 'rev-cmt', pageId: doc.pages[0].id, nodeId: target.id, kind: 'comment', position: { x: 5, y: 5 }, resolved: false, messages: [{ id: 'msg2', author: 'A', text: 'hi', createdAt: 1 }] },
@@ -286,7 +276,7 @@ describe('#7618 Sketch native geometry guards, cleanup, and transform fidelity',
     expect(patternConsumer.fills[0].kind).toBe('solid')
     expect(patternConsumer.fills[0].sourceNodeId).toBeUndefined()
     expect(doc.animations ?? []).toEqual([])
-    expect(doc.designSystem?.sketchContainers?.nodeMetadata?.[target.id]).toBeUndefined()
+    expect((doc.designSystem?.sketchContainers?.nodeMetadata as Record<string, unknown> | undefined)?.[target.id]).toBeUndefined()
     expect(JSON.parse(readSketchNodeBinding(doc, slice, 'sketchExportIncludedLayerIds') ?? '[]')).toEqual([keep.id])
     expect(slotInst.instance?.slotContents).toBeUndefined()
     expect(connector.connector?.from.nodeId).toBeUndefined()

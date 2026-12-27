@@ -54,7 +54,7 @@ test.each(['abort','timeout','mismatch','replacement','loadFailure'])('the origi
     expect(Importer.instances.at(-1)?.terminate).not.toHaveBeenCalled()
     next?.()
   }
-  if (mode === 'loadFailure') (worker as unknown as Worker).onerror?.(new Event('error'))
+  if (mode === 'loadFailure') (worker as unknown as Worker).onerror?.(new Event('error') as unknown as ErrorEvent)
   expect(worker?.terminate).toHaveBeenCalledTimes(1)
   expect(vi.getTimerCount()).toBe(0)
 })

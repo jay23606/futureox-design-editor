@@ -29,6 +29,7 @@ test('scaled corner anchors stay in sync after mutating only the scale tuple', (
   const { probe } = scene(shape)
   probe(15, 27)
   probe(20, 41, 'vertex')
+  if (!shape.vectorGeometry.cornerSource) throw new Error('missing cornerSource')
   shape.vectorGeometry.cornerSource.scale[1] = 2
   probe(20, 41)
   probe(20, 34, 'vertex')
