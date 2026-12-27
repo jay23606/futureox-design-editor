@@ -10,7 +10,7 @@ import {
   exportFramesToPdfBook,
   exportFramesToPdfFiles,
   FRAME_PDF_SCALES,
-  MAX_PDF_BOOK_FRAMES,
+  maxPdfBookFrames,
   sortExportablePdfFrames,
   type FramePdfBlock,
   type FramePdfColorProfile,
@@ -92,6 +92,7 @@ export function ExportFramesPdfDialog({ editor, onClose }: { editor: Editor; onC
     const direct = s.selection.filter(id => eligible.has(id))
     return new Set(direct.length ? direct : eligible)
   })
+  const maxBookFrames = maxPdfBookFrames()
   const selectedCount = [...checkedIds].filter(id => eligible.has(id)).length
   const visibleSelected = visibleEligible.filter(frame => checkedIds.has(frame.id)).length
 
@@ -198,7 +199,7 @@ export function ExportFramesPdfDialog({ editor, onClose }: { editor: Editor; onC
   }
 
   async function runExport() {
-    if (abortRef.current || !selectedCount || selectedCount > MAX_PDF_BOOK_FRAMES || !commitExportEdits(editor)) return
+    if (abortRef.current || !selectedCount || selectedCount > maxBookFrames || !commitExportEdits(editor)) return
     const controller = new AbortController()
     const { doc, page } = editor.state
     const session = editor.sessionGeneration
@@ -591,8 +592,8 @@ export function ExportFramesPdfDialog({ editor, onClose }: { editor: Editor; onC
 
         <footer className="dialog-footer">
           <p className="dialog-status-note pdf-status" role="status" aria-live="polite">
-            {selectedCount > MAX_PDF_BOOK_FRAMES
-              ? tx(`每次最多可导出 ${MAX_PDF_BOOK_FRAMES} 个画框。`, `Select up to ${MAX_PDF_BOOK_FRAMES} frames per export.`)
+            {selectedCount > maxBookFrames
+              ? tx(`每次最多可导出 ${maxBookFrames} 个画框。`, `Select up to ${maxBookFrames} frames per export.`)
               : status}
           </p>
           <div className="dialog-footer-end">
@@ -604,7 +605,7 @@ export function ExportFramesPdfDialog({ editor, onClose }: { editor: Editor; onC
               type="button"
               className="dialog-btn primary"
               data-testid="export-frames-pdf-submit"
-              disabled={busy || !selectedCount || selectedCount > MAX_PDF_BOOK_FRAMES}
+              disabled={busy || !selectedCount || selectedCount > maxBookFrames}
               onClick={() => void runExport()}
             >
               {output === 'book'

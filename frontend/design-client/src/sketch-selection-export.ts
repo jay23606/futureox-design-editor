@@ -5,7 +5,31 @@ import { cloneValue } from './draft'
 import { blank, uid, validateDocument, type Bounds, type DesignDocument, type DesignNode, type Page } from './model'
 import { allParents, apply, bounds as pointBounds, boxPoints, scene, worldMatrix } from './geometry'
 import { filename } from './export-names'
+import { interfacePreference } from './interface-preference'
 import type { Interaction, PrototypeAction } from './prototype'
+
+const EXPORT_MESSAGES = {
+  en: {
+    pageMissing: 'Page no longer exists',
+    patternSourceInvalid: 'Selection pattern source is missing or has an unexportable containment relationship with the selection',
+    patternSourceLimit: 'Selection pattern source dependency limit exceeded',
+    patternSourceReplaceRoot: 'Selection pattern source cannot replace original selection root layers',
+    missingPageCollection: 'Selection is missing a page variable collection',
+    missingVariableAlias: 'Selection is missing a variable alias',
+  },
+  'zh-CN': {
+    pageMissing: '页面已不存在',
+    patternSourceInvalid: '选区图案源缺失或与选区存在无法独立导出的包含关系',
+    patternSourceLimit: '选区图案源依赖数量超限',
+    patternSourceReplaceRoot: '选区图案源不能替代原选区根图层',
+    missingPageCollection: '选区缺少页面变量集合',
+    missingVariableAlias: '选区缺少变量别名',
+  },
+} as const
+
+function exportMessage(key: keyof typeof EXPORT_MESSAGES['en']): string {
+  return EXPORT_MESSAGES[interfacePreference.getSnapshot().locale][key]
+}
 
 const layerBindings = [
   'sketchExportFormatFields', 'sketchExportLayerOptions', 'sketchExportIncludedLayerIds',
@@ -15,6 +39,7 @@ const layerBindings = [
   'sketchInferredGroupLayout', 'sketchSmartLayout', 'sketchLayerFlags', 'sketchLayerFromLibraryObjectID',
   'sketchVariantProperties', 'sketchInactiveVariantSpecs', 'sketchSourceFade',
   'sketchPointCornerRadii', 'sketchOpenPath', 'sketchSourceRoundedPath', 'sketchFixedUnpinnedAxes',
+  'sketchSourceHotspot', 'sketchFlowOverlay', 'sketchOverlay', 'sketchPluginOrdinaryGroup', 'sketchStack',
 ] as const
 const textBindings = [...layerBindings, 'sketchSourceFonts', 'sketchSourceStyleFontDescriptor', 'sketchSourceOpenTypeRanges', 'sourceWeightAxes'] as const
 const symbolBindings = [...layerBindings, 'sketchIncludeBackgroundInInstance', 'sketchOverrideProperties'] as const
@@ -29,7 +54,7 @@ export function selectedSketchDocument(source: DesignDocument, nodeIds: string[]
  * guides, variable modes and local catalogs. */
 export function pageSketchDocument(source: DesignDocument, pageId: string, name: string) {
   const page = source.pages.find(candidate => candidate.id === pageId)
-  if (!page) throw new Error('页面已不存在')
+  if (!page) throw new Error(exportMessage('pageMissing'))
   if (!page.children.length) return emptyPageDocument(source, page, name)
   const document = selectedSketchDocument(pageScopedSource(source, page), page.children, name, pageId)
   document.pages[0].name = page.name
@@ -58,15 +83,25 @@ function pageScopedSource(source: DesignDocument, page: Page): DesignDocument {
     if (action.kind === 'play-animation' || action.kind === 'pause-animation' || action.kind === 'stop-animation')
       return !action.clipId || clips.has(action.clipId)
     if (nodeTargetActions.has(action.kind)) return !action.target || allowed.has(action.target)
+    if (action.targetNodeId && !allowed.has(action.targetNodeId)) return false
     return true
   }
   const prune = (actions: PrototypeAction[]): PrototypeAction[] => actions.flatMap(action => {
     if (!available(action)) return []
     const next = cloneValue(action)
-    const hadBranches = !!action.thenActions?.length || !!action.elseActions?.length
+    const hadBranches = !!action.thenActions?.length || !!action.elseActions?.length ||
+      !!action.elseIf?.some(branch => branch.actions.length > 0)
     if (next.thenActions) next.thenActions = prune(next.thenActions)
+    if (next.elseIf) {
+      const keptBranches = next.elseIf.flatMap(branch => {
+        const kept = prune(branch.actions)
+        return kept.length ? [{ ...branch, actions: kept }] : []
+      })
+      if (keptBranches.length) next.elseIf = keptBranches
+      else delete next.elseIf
+    }
     if (next.elseActions) next.elseActions = prune(next.elseActions)
-    if (next.kind === 'if' && hadBranches && !next.thenActions?.length && !next.elseActions?.length) return []
+    if (next.kind === 'if' && hadBranches && !next.thenActions?.length && !next.elseIf?.length && !next.elseActions?.length) return []
     return [next]
   })
   const pruneEvents = (events: readonly Interaction[]): Interaction[] => events.flatMap(event => {
@@ -153,6 +188,26 @@ function emptyPageDocument(source: DesignDocument, page: Page, name: string) {
     const system = document.designSystem ??= emptySystem()
     system.motionTextStyles = cloneValue(sourceSystem.motionTextStyles)
   }
+  if (source.reviews?.length) {
+    const reviews = source.reviews.flatMap(review => {
+      if (review.nodeId || review.pageId !== page.id) return []
+      return [{ ...cloneValue(review), pageId: target.id }]
+    })
+    if (reviews.length) {
+      document.reviews = reviews
+      if (sourceSystem?.annotationCategories?.length) {
+        const used = new Set<string>()
+        for (const review of reviews) {
+          if (review.category && typeof review.category === 'object') used.add(review.category.id)
+        }
+        const categories = sourceSystem.annotationCategories.filter(category => used.has(category.id))
+        if (categories.length) {
+          const system = document.designSystem ??= emptySystem()
+          system.annotationCategories = cloneValue(categories)
+        }
+      }
+    }
+  }
   return validateDocument(document)
 }
 
@@ -203,9 +258,9 @@ function selectedWithPatternSources(source: DesignDocument, nodeIds: string[], n
     for (const id of missing) {
       const n = source.nodes[id]
       if (!n || selectedAncestors.has(id) || roots.has(id))
-        throw new Error('选区图案源缺失或与选区存在无法独立导出的包含关系')
+        throw new Error(exportMessage('patternSourceInvalid'))
       roots.add(id); dependencies.add(id)
-      if (roots.size > 1000) throw new Error('选区图案源依赖数量超限')
+      if (roots.size > 1000) throw new Error(exportMessage('patternSourceLimit'))
       const modes = effectiveVariableModesForNode(source, id, parents)
       const inherited = Object.fromEntries(Object.entries(modes).filter(([collection, mode]) =>
         Object.hasOwn(n.variableModes ?? {}, collection) || mode !== source.designSystem?.activeModes?.[collection]))
@@ -215,7 +270,7 @@ function selectedWithPatternSources(source: DesignDocument, nodeIds: string[], n
   }
   if (dependencies.size) {
     const page = result.document.pages[0]
-    if ([...originalRoots].some(id => !page.children.includes(id))) throw new Error('选区图案源不能替代原选区根图层')
+    if ([...originalRoots].some(id => !page.children.includes(id))) throw new Error(exportMessage('patternSourceReplaceRoot'))
     const extraRoots = page.children.filter(id => !originalRoots.has(id))
     page.children = page.children.filter(id => originalRoots.has(id))
     if (extraRoots.length) result.document.pages.push({ id: uid(), name: 'Pattern sources', children: extraRoots, background: '#f5f5f5' })
@@ -332,7 +387,7 @@ export function selectedFdDocument(source: DesignDocument, nodeIds: string[], na
 /** One page for a lossless .fd copy. */
 export function pageFdDocument(source: DesignDocument, pageId: string, name: string) {
   const page = source.pages.find(candidate => candidate.id === pageId)
-  if (!page) throw new Error('页面已不存在')
+  if (!page) throw new Error(exportMessage('pageMissing'))
   if (!page.children.length) return emptyPageDocument(source, page, name)
   const document = projectFigDocument(pageScopedSource(source, page), page.children, name, pageId, true)
   document.pages[0].name = page.name
@@ -378,7 +433,7 @@ function retainSelectedPageCollections(system: DesignSystem, source: DesignSyste
     for (const id of pendingCols) {
       pendingCols.delete(id)
       const c = source.collections[id] ?? system.collections[id]
-      if (!c) throw new Error('选区缺少页面变量集合')
+      if (!c) throw new Error(exportMessage('missingPageCollection'))
       if (c.extendsCollectionId) addCollection(c.extendsCollectionId)
       for (const [variable, modes] of Object.entries(c.overrides ?? {}))
         if (variables.has(variable)) for (const value of Object.values(modes)) alias(value)
@@ -386,7 +441,7 @@ function retainSelectedPageCollections(system: DesignSystem, source: DesignSyste
     for (const id of pendingVars) {
       pendingVars.delete(id)
       const v = system.variables[id] ?? source.variables[id]
-      if (!v) throw new Error('选区缺少变量别名')
+      if (!v) throw new Error(exportMessage('missingVariableAlias'))
       addCollection(v.collection)
       for (const value of Object.values(v.values)) alias(value)
       for (const cid of collections) overrideAliases(cid, id)
