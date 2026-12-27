@@ -182,9 +182,10 @@ export function transformSubpaths(subpaths: readonly SvgSubpath[], m: Matrix): S
   }))
 }
 
-export function rectSubpath(x: number, y: number, width: number, height: number, r = 0): SvgSubpath {
-  const rx = Math.max(0, Math.min(r, width / 2, height / 2))
-  if (rx <= 1e-9) {
+export function rectSubpath(x: number, y: number, width: number, height: number, rxParam = 0, ryParam = rxParam): SvgSubpath {
+  const rx = Math.max(0, Math.min(rxParam, width / 2))
+  const ry = Math.max(0, Math.min(ryParam, height / 2))
+  if (rx <= 1e-9 || ry <= 1e-9) {
     return {
       start: { x, y },
       segments: [
@@ -195,20 +196,21 @@ export function rectSubpath(x: number, y: number, width: number, height: number,
       closed: true,
     }
   }
-  const k = rx * KAPPA
+  const kx = rx * KAPPA
+  const ky = ry * KAPPA
   const x0 = x, y0 = y, x1 = x + width, y1 = y + height
+  const segments: SvgSubpathSegment[] = []
+  if (x1 - rx > x0 + rx + 1e-9) segments.push({ kind: 'line', to: { x: x1 - rx, y: y0 } })
+  segments.push({ kind: 'cubic', c1: { x: x1 - rx + kx, y: y0 }, c2: { x: x1, y: y0 + ry - ky }, to: { x: x1, y: y0 + ry } })
+  if (y1 - ry > y0 + ry + 1e-9) segments.push({ kind: 'line', to: { x: x1, y: y1 - ry } })
+  segments.push({ kind: 'cubic', c1: { x: x1, y: y1 - ry + ky }, c2: { x: x1 - rx + kx, y: y1 }, to: { x: x1 - rx, y: y1 } })
+  if (x1 - rx > x0 + rx + 1e-9) segments.push({ kind: 'line', to: { x: x0 + rx, y: y1 } })
+  segments.push({ kind: 'cubic', c1: { x: x0 + rx - kx, y: y1 }, c2: { x: x0, y: y1 - ry + ky }, to: { x: x0, y: y1 - ry } })
+  if (y1 - ry > y0 + ry + 1e-9) segments.push({ kind: 'line', to: { x: x0, y: y0 + ry } })
+  segments.push({ kind: 'cubic', c1: { x: x0, y: y0 + ry - ky }, c2: { x: x0 + rx - kx, y: y0 }, to: { x: x0 + rx, y: y0 } })
   return {
     start: { x: x0 + rx, y: y0 },
-    segments: [
-      { kind: 'line', to: { x: x1 - rx, y: y0 } },
-      { kind: 'cubic', c1: { x: x1 - rx + k, y: y0 }, c2: { x: x1, y: y0 + rx - k }, to: { x: x1, y: y0 + rx } },
-      { kind: 'line', to: { x: x1, y: y1 - rx } },
-      { kind: 'cubic', c1: { x: x1, y: y1 - rx + k }, c2: { x: x1 - rx + k, y: y1 }, to: { x: x1 - rx, y: y1 } },
-      { kind: 'line', to: { x: x0 + rx, y: y1 } },
-      { kind: 'cubic', c1: { x: x0 + rx - k, y: y1 }, c2: { x: x0, y: y1 - rx + k }, to: { x: x0, y: y1 - rx } },
-      { kind: 'line', to: { x: x0, y: y0 + rx } },
-      { kind: 'cubic', c1: { x: x0, y: y0 + rx - k }, c2: { x: x0 + rx - k, y: y0 }, to: { x: x0 + rx, y: y0 } },
-    ],
+    segments,
     closed: true,
   }
 }
