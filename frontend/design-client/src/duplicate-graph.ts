@@ -150,6 +150,10 @@ export function liftGeneratedCopyRoots(nodes: Record<string, DesignNode>, roots:
 
 function numberedLayer(node: DesignNode) {
   if (node.instance || node.component || node.componentSet || node.instanceOrigin) return
+  if (node.kind === 'frame' && /^[1-9]\d*$/.test(node.name)) {
+    const number = Number(node.name)
+    if (Number.isSafeInteger(number)) return { stem: '', number }
+  }
   const match = /^(.+) ([1-9]\d*)$/.exec(node.name)
   if (!match || (match[1].toLowerCase() !== node.kind && match[1] !== defaultNodeNames[node.kind])) return
   const number = Number(match[2])
@@ -181,7 +185,7 @@ export function numberFigmaSiblingCopies(doc: DesignDocument, sources: readonly 
     }
     const next = (numbers.get(name.stem) ?? name.number) + 1
     if (Number.isSafeInteger(next)) {
-      copy.name = name.stem + ' ' + next
+      copy.name = name.stem ? name.stem + ' ' + next : String(next)
       numbers.set(name.stem, next)
     }
   })
