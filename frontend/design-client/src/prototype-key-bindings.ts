@@ -3,6 +3,8 @@
  * Base Rust-validated keys remain in `interaction.key`; extended keys store a
  * valid kernel fallback in `interaction.key` plus the exact canonical string in
  * `sketchContainers.nodeMetadata[nodeId].bindings.prototypeExtendedKeys`. */
+import { emptySystem } from './design-system'
+import { cloneValue } from './draft'
 import type { DesignDocument } from './model'
 import type { Interaction } from './prototype'
 import {
@@ -183,8 +185,123 @@ export function clearPrototypeExtendedKeyAt(doc: DesignDocument, nodeId: string,
 
 export function clearAllPrototypeExtendedKeys(doc: DesignDocument, nodeId: string) {
   const node = doc.nodes[nodeId]
-  if (!node) return
-  deleteSketchNodeBinding(doc, node, PROTOTYPE_EXTENDED_KEYS_BINDING)
+  if (node) deleteSketchNodeBinding(doc, node, PROTOTYPE_EXTENDED_KEYS_BINDING)
+  const containerMap = containerExtendedKeysMap(doc)
+  if (containerMap && Object.hasOwn(containerMap, nodeId)) {
+    delete containerMap[nodeId]
+  }
+}
+
+function containerExtendedKeysMap(doc: DesignDocument): Record<string, unknown> | undefined {
+  const raw = doc.designSystem?.sketchContainers?.[PROTOTYPE_EXTENDED_KEYS_BINDING]
+  return raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : undefined
+}
+
+/** Migrate extended prototype key bindings (both canonical `nodeMetadata` and
+ * direct `sketchContainers.prototypeExtendedKeys`) from `oldId` to `newId`,
+ * optionally reindexing inherited interactions appended after `existingCount`. */
+export function migratePrototypeExtendedKeys(
+  doc: DesignDocument,
+  oldId: string,
+  newId: string,
+  options?: { existingCount?: number; keptOldIndices?: readonly number[] },
+) {
+  if (oldId === newId) return
+  const existingCount = options?.existingCount ?? 0
+  const keptOldIndices = options?.keptOldIndices
+  const oldNode = doc.nodes[oldId]
+  const newNode = doc.nodes[newId]
+  if (oldNode && newNode) {
+    const oldRaw = readSketchNodeBinding(doc, oldNode, PROTOTYPE_EXTENDED_KEYS_BINDING)
+    if (oldRaw !== undefined) {
+      const oldMap = parseExtendedKeyMap(oldRaw)
+      const nextMap: Record<string, string> = {}
+      if (existingCount > 0) {
+        const existingMap = parseExtendedKeyMap(readSketchNodeBinding(doc, newNode, PROTOTYPE_EXTENDED_KEYS_BINDING))
+        for (const [key, value] of Object.entries(existingMap)) {
+          if (Number(key) < existingCount) nextMap[key] = value
+        }
+      }
+      if (keptOldIndices) {
+        keptOldIndices.forEach((oldIdx, pos) => {
+          const val = oldMap[String(oldIdx)]
+          if (val !== undefined) nextMap[String(existingCount + pos)] = val
+        })
+      } else {
+        for (const [key, value] of Object.entries(oldMap)) {
+          nextMap[String(existingCount + Number(key))] = value
+        }
+      }
+      writeExtendedKeyMap(doc, newId, nextMap)
+      deleteSketchNodeBinding(doc, oldNode, PROTOTYPE_EXTENDED_KEYS_BINDING)
+    }
+  }
+  const containerMap = containerExtendedKeysMap(doc)
+  if (containerMap && Object.hasOwn(containerMap, oldId)) {
+    const oldEntry = containerMap[oldId]
+    if (typeof oldEntry === 'string') {
+      if (existingCount === 0 || !Object.hasOwn(containerMap, newId)) {
+        containerMap[newId] = oldEntry
+      }
+    } else if (oldEntry && typeof oldEntry === 'object' && !Array.isArray(oldEntry)) {
+      const oldRecord = oldEntry as Record<string, unknown>
+      const nextEntry: Record<string, unknown> = {}
+      if (existingCount > 0 && Object.hasOwn(containerMap, newId)) {
+        const currentNew = containerMap[newId]
+        if (currentNew && typeof currentNew === 'object' && !Array.isArray(currentNew)) {
+          for (const [key, value] of Object.entries(currentNew as Record<string, unknown>)) {
+            if (/^\d+$/.test(key) && Number(key) < existingCount) nextEntry[key] = cloneValue(value)
+          }
+        }
+      }
+      if (keptOldIndices) {
+        keptOldIndices.forEach((oldIdx, pos) => {
+          if (Object.hasOwn(oldRecord, String(oldIdx))) {
+            nextEntry[String(existingCount + pos)] = cloneValue(oldRecord[String(oldIdx)])
+          }
+        })
+      } else {
+        for (const [key, value] of Object.entries(oldRecord)) {
+          const mappedKey = /^\d+$/.test(key) ? String(existingCount + Number(key)) : key
+          nextEntry[mappedKey] = cloneValue(value)
+        }
+      }
+      if (Object.keys(nextEntry).length) containerMap[newId] = nextEntry
+      else delete containerMap[newId]
+    }
+    delete containerMap[oldId]
+  }
+}
+
+/** Copy extended prototype key bindings from `source[sourceId]` to
+ * `target[targetId]` across same- or cross-document duplication/paste. */
+export function copyPrototypeExtendedKeys(
+  source: DesignDocument,
+  sourceId: string,
+  target: DesignDocument,
+  targetId: string,
+) {
+  const sourceNode = source.nodes[sourceId]
+  const targetNode = target.nodes[targetId]
+  if (sourceNode && targetNode) {
+    const binding = readSketchNodeBinding(source, sourceNode, PROTOTYPE_EXTENDED_KEYS_BINDING)
+    if (binding !== undefined) {
+      setSketchNodeBinding(target, targetNode, PROTOTYPE_EXTENDED_KEYS_BINDING, binding)
+    }
+  }
+  const sourceContainerMap = containerExtendedKeysMap(source)
+  if (sourceContainerMap && Object.hasOwn(sourceContainerMap, sourceId)) {
+    const system = (target.designSystem ??= emptySystem())
+    const containers = (system.sketchContainers ??= {})
+    const rawTarget = containers[PROTOTYPE_EXTENDED_KEYS_BINDING]
+    const targetMap = (
+      rawTarget && typeof rawTarget === 'object' && !Array.isArray(rawTarget)
+        ? rawTarget
+        : (containers[PROTOTYPE_EXTENDED_KEYS_BINDING] = {})
+    ) as Record<string, unknown>
+    targetMap[targetId] = cloneValue(sourceContainerMap[sourceId])
+    if (target.schemaVersion < 4) target.schemaVersion = 4
+  }
 }
 
 export function remapPrototypeExtendedKeys(

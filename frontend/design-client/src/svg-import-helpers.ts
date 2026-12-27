@@ -131,12 +131,19 @@ export function subpathsToVectorGeometry(
   dy = 0,
   includeFill = true,
 ): VectorGeometry {
+  if (!Number.isFinite(dx) || !Number.isFinite(dy)) {
+    throw new Error('SVG 路径包含无效坐标')
+  }
+  const finiteCoord = (value: number): number => {
+    if (!Number.isFinite(value)) throw new Error('SVG 路径包含无效坐标')
+    return value
+  }
   const fill: VectorCurve[] = []
   const stroke: VectorCurve[] = []
   for (const sp of subpaths) {
     if (sp.segments.length === 0) continue
-    const sx = sp.start.x - dx
-    const sy = sp.start.y - dy
+    const sx = finiteCoord(sp.start.x - dx)
+    const sy = finiteCoord(sp.start.y - dy)
     if (includeFill) fill.push({ move: [sx, sy] })
     stroke.push({ move: [sx, sy] })
     for (const seg of sp.segments) {
@@ -144,15 +151,15 @@ export function subpathsToVectorGeometry(
         seg.kind === 'cubic'
           ? {
               cubic: [
-                seg.c1.x - dx,
-                seg.c1.y - dy,
-                seg.c2.x - dx,
-                seg.c2.y - dy,
-                seg.to.x - dx,
-                seg.to.y - dy,
+                finiteCoord(seg.c1.x - dx),
+                finiteCoord(seg.c1.y - dy),
+                finiteCoord(seg.c2.x - dx),
+                finiteCoord(seg.c2.y - dy),
+                finiteCoord(seg.to.x - dx),
+                finiteCoord(seg.to.y - dy),
               ],
             }
-          : { line: [seg.to.x - dx, seg.to.y - dy] }
+          : { line: [finiteCoord(seg.to.x - dx), finiteCoord(seg.to.y - dy)] }
       if (includeFill) fill.push(curve)
       stroke.push(curve)
     }
@@ -434,7 +441,7 @@ export function collapseTextChunkWhitespace<T extends { text: string; preserveSp
       prevEndedWithSpace = text.endsWith(' ')
     } else {
       if (!text.length) continue
-      prevEndedWithSpace = false
+      prevEndedWithSpace = /[\r\n\t ]$/.test(text)
     }
     out.push(text === seg.text ? seg : { ...seg, text })
   }
@@ -591,7 +598,8 @@ export function collapseSvgWrappers(
             g.effects.length === 0 &&
             only.opacity === 1 &&
             (only.blend === 'normal' || only.blend === 'pass-through') &&
-            (g.blend !== 'pass-through' || g.opacity === 1)
+            (g.blend !== 'pass-through' || g.opacity === 1) &&
+            (only.effects.length === 0 || (g.opacity === 1 && (g.blend === 'normal' || g.blend === 'pass-through')))
           ) {
             only.opacity = g.opacity
             only.blend = g.blend
@@ -635,7 +643,10 @@ export function parseSvgFontFamily(raw: string | undefined): string | undefined 
   }
   tokens.push(current.trim())
   for (const token of tokens) {
-    const clean = token.replace(/^['"]+|['"]+$/g, '').trim()
+    const clean = token
+      .replace(/^['"]+|['"]+$/g, '')
+      .replace(/[\u0000-\u001f\u007f-\u009f]+/g, '')
+      .trim()
     if (!clean || GENERIC_FONT_FAMILIES.has(clean.toLowerCase())) continue
     return clean.slice(0, 200)
   }
