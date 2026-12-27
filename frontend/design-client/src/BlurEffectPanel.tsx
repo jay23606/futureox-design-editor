@@ -172,8 +172,8 @@ export function BlurEffectPanel({
   }
   return <div className="blur-effect" onDragOver={drag?.over} onDrop={drag?.drop}>
     <div className="blur-effect-row">
-      {drag && <span draggable className="sketch-style-grip" title={dragLabel} aria-label={dragLabel}
-        role="img" onDragStart={drag.start} onDragEnd={drag.end}><GripVertical size={14} aria-hidden /></span>}
+      {drag && <span draggable tabIndex={0} className="sketch-style-grip" title={dragLabel} aria-label={dragLabel}
+        role="button" onDragStart={drag.start} onDrag={drag.drag} onDragEnd={drag.end} onKeyDown={drag.keyDown}><GripVertical size={14} aria-hidden /></span>}
       <button type="button" ref={button} className="blur-settings-trigger"
         aria-expanded={open} aria-haspopup="dialog" aria-controls={id} aria-label={settings}
         onClick={() => open ? close() : setOpen(true)}>

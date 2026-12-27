@@ -1100,6 +1100,7 @@ export function DesignTools({ editor, onClose, initialTab = 'variables', embedde
                           {a.kind === 'open-link' && (
                             <PrototypeOpenLinkEditor
                               editor={editor}
+                              resetKey={`${n.id}:${i}:${j}`}
                               url={a.url}
                               openInNewTab={a.openInNewTab}
                               urlLabel={locale === 'en' ? 'External URL' : '外部链接地址'}
