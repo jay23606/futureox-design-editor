@@ -8,6 +8,9 @@
  * one click. Favorites are persisted locally; nothing leaves this machine.
  */
 import type { Editor } from '../engine'
+import { isProtectedPage } from '../fig-document'
+import { figmaDevMode } from '../figma-dev-mode'
+import { interfacePreference } from '../interface-preference'
 import { validateDocument, type DesignDocument } from '../model'
 import { commitPendingEdits } from '../pending-edits'
 import {
@@ -356,6 +359,12 @@ export function restoreAiCheckpoint(editor: Editor, checkpoint: AiCheckpoint): A
   }
   if (editor.readOnly) {
     return { ok: false, error: editor.readOnlyMessage || '当前文档处于只读模式，无法回滚检查点' }
+  }
+  if (interfacePreference.getSnapshot().uiMode === 'figma' && figmaDevMode()) {
+    return { ok: false, error: '开发模式只能查看，不能回滚检查点' }
+  }
+  if (isProtectedPage(editor.state.doc, editor.state.page)) {
+    return { ok: false, error: '当前页面为受保护的外部组件库或内部页，无法回滚检查点' }
   }
   if (editor.state.busy || editor.interactionActive || !commitPendingEdits(editor)) {
     return { ok: false, error: '请先完成当前输入或操作再回滚' }

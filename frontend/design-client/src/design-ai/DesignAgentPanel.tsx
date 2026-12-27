@@ -2499,7 +2499,12 @@ export default function DesignAgentPanel({ editor, desktop, onClose, endpoint, i
           }}
         >
           {active && slashMatches.length > 0 && !busy && (
-            <ComposerPalette anchor={composerBoxRef} active={active} label={locale === 'en' ? 'Slash commands' : '斜杠命令'}>
+            <ComposerPalette
+              anchor={composerBoxRef}
+              active={active}
+              label={locale === 'en' ? 'Slash commands' : '斜杠命令'}
+              onDismiss={() => setSlashDismissed(true)}
+            >
               {slashMatches.map((cmd, idx) => (
                 <button
                   key={cmd.name}
@@ -2522,7 +2527,13 @@ export default function DesignAgentPanel({ editor, desktop, onClose, endpoint, i
           )}
 
           {active && mentionMatches.length > 0 && !busy && slashMatches.length === 0 && (
-            <ComposerPalette anchor={composerBoxRef} active={active} className="nomi-layer-mention-palette" label={locale === 'en' ? 'Reference layer' : '引用图层'}>
+            <ComposerPalette
+              anchor={composerBoxRef}
+              active={active}
+              className="nomi-layer-mention-palette"
+              label={locale === 'en' ? 'Reference layer' : '引用图层'}
+              onDismiss={() => setMentionDismissed(true)}
+            >
               {mentionMatches.map((layer, idx) => (
                 <button
                   key={layer.id}
