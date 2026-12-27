@@ -942,7 +942,7 @@ describe('#1927 — Unified 4-state image fill, 7 adjustment sliders in ColorPic
     rect.name = 'Photo'
     const imgPaint = paint('#ffffff')
     imgPaint.kind = 'image'
-    imgPaint.image = 'data:image/png;base64,iVBORw0KGgo='
+    imgPaint.image = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
     imgPaint.fit = 'cover'
     imgPaint.adjust = {
       exposure: 0.4,
