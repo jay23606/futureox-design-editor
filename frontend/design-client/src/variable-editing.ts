@@ -120,10 +120,12 @@ function layerAcceptsPath(kind: DesignNode['kind'], path: string) {
  * checked against that layer instead of being offered on every node (#2622). */
 export function variableVisibleForBinding(variable: { kind: string; scopes?: string[] }, path: string, nodeKind?: DesignNode['kind']) {
   if (!bindingAccepts(path, variable.kind)) return false
-  if (path.startsWith(VARIANT_BINDING_PREFIX)) return true
+  if (path.startsWith(VARIANT_BINDING_PREFIX)) {
+    return variable.scopes === undefined || variable.scopes.length > 0
+  }
   if (nodeKind !== undefined && !layerAcceptsPath(nodeKind, path)) return false
   if (variable.scopes === undefined || variable.scopes.includes('ALL_SCOPES')) return true
-  if (variable.kind === 'boolean') return true
+  if (variable.kind === 'boolean') return variable.scopes.length > 0
   const needed = bindingScopeNames(path, nodeKind)
   if (!needed) return false
   if (isFillColorPath(path) || isFillStopColorPath(path)) {
