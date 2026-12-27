@@ -175,14 +175,14 @@ function notifyLinuxMenuUpdated() {
 function refreshSketchViewMenu() {
   const matched = applySketchMenuState(applicationMenu, {
     sketchView, sketchThumbnailChecked, sketchStackState, sketchSharedStyleState,
-    sketchLibrarySwap, sketchLibraryEdit, sketchFrameOrder, interfaceLocale,
+    sketchLibrarySwap, sketchLibraryEdit, sketchFrameOrder, interfaceLocale, guidesLocked, sketchSmartLayoutPause,
     sketchCapabilities: editorMenuState?.mode === 'sketch' ? editorMenuState.sketchCapabilities : undefined,
   })
   if (matched) notifyLinuxMenuUpdated()
   return matched
 }
 function refreshFigmaViewMenu() {
-  const matched = applyFigmaMenuState(applicationMenu, { figmaView, figmaReview })
+  const matched = applyFigmaMenuState(applicationMenu, { platform: process.platform, figmaView, figmaReview, guidesLocked, figmaPropertyLabels })
   if (matched) notifyLinuxMenuUpdated()
   return matched
 }

@@ -66,7 +66,7 @@ export function isNativePluginManifestObject(value) {
 export function parseNativePluginManifestValue(value) {
   if (!isNativePluginManifestObject(value)) throw new Error('Invalid native plugin manifest')
   const id = requiredText(value.id, 128, 'id')
-  if (!idPattern.test(id) || reservedKeys.has(id) || id.startsWith('futureox.local.folder:')) {
+  if (!idPattern.test(id) || reservedKeys.has(id) || /^(?:futureox\.local\.folder|local-folder):/i.test(id)) {
     throw new Error('Invalid native plugin id')
   }
   const name = requiredText(value.name, 120, 'name')
