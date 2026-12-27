@@ -7,7 +7,7 @@
     "design-studio/crates/design-kernel/src/dirty_region.rs": 3238,
     "design-studio/crates/design-kernel/src/fig.rs": 3894,
     "design-studio/crates/design-kernel/src/fig/components.rs": 3936,
-    "design-studio/crates/design-kernel/src/fig/export.rs": 4365,
+    "design-studio/crates/design-kernel/src/fig/export.rs": 4364,
     "design-studio/crates/design-kernel/src/font.rs": 4963,
     "design-studio/crates/design-kernel/src/gpu.rs": 5932,
     "design-studio/crates/design-kernel/src/interop/convert.rs": 4298,
