@@ -2279,6 +2279,7 @@ export function validateDocument(value: unknown, scope?: DocumentValidationScope
       !finite(n.smoothing, 0, 1) ||
       !finite(n.opacity, 0, 1) ||
       (n.blend !== 'pass-through' && !blendModes.includes(n.blend ?? 'normal')) ||
+      !Number.isSafeInteger(n.points) ||
       !finite(n.points, n.kind === 'polygon' || n.kind === 'star' ? 3 : 0, MAX_SHAPE_POINTS) ||
       !finite(n.innerRadius, 0, 1) ||
       typeof n.name !== 'string' ||
