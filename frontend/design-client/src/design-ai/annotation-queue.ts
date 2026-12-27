@@ -11,11 +11,13 @@ import type { Editor } from '../engine'
 import type { InterfaceLocale } from '../interface-preference'
 import type { Point } from '../model'
 import { apply, inverse, worldMatrix } from '../geometry'
+import { isProtectedPage } from '../fig-document'
 import { openAgentDock } from './design-agent-dock'
 import { findNodePageId } from './design-changes'
 import { formatLayerRef } from './layer-references'
 import { commitPendingEdits } from '../pending-edits'
 import { requestAgentTarget, type AgentTargetDetail } from './target-event'
+import { aiWriteBlocked } from './write-access'
 
 export const MAX_ANNOTATION_QUEUE_ITEMS = 24
 export const MAX_ANNOTATION_NOTE_LENGTH = 800
@@ -59,6 +61,7 @@ type AnnotationQueueCopy = {
   needNotes: string
   missingLayers: string
   pendingEdit: string
+  readOnlyBlocked: string
   limitReached: (limit: number) => string
   pinLabel: (index: number, name: string) => string
   queueLabel: string
@@ -88,6 +91,7 @@ const ANNOTATION_QUEUE_COPY: Readonly<Record<InterfaceLocale, AnnotationQueueCop
     needNotes: '请先为每条标注填写修改说明。',
     missingLayers: '部分标注的图层已不存在，请删除或重新标注后再发送。',
     pendingEdit: '请先完成当前编辑，再发送标注队列。',
+    readOnlyBlocked: '当前文档为只读或处于受保护页面，无法添加或发送标注。',
     limitReached: limit => `标注队列最多 ${limit} 条，请先发送或删除部分标注。`,
     pinLabel: (index, name) => `AI 标注 ${index}：${name}`,
     queueLabel: 'AI 画布标注队列',
@@ -115,6 +119,7 @@ const ANNOTATION_QUEUE_COPY: Readonly<Record<InterfaceLocale, AnnotationQueueCop
     needNotes: 'Add a note to every annotation first.',
     missingLayers: 'Some annotated layers no longer exist; delete or re-anchor them before sending.',
     pendingEdit: 'Finish the current edit before sending the annotation queue.',
+    readOnlyBlocked: 'This document or page is read-only; annotations cannot be added or sent.',
     limitReached: limit => `The annotation queue holds at most ${limit} annotations; send or delete some first.`,
     pinLabel: (index, name) => `AI annotation ${index}: ${name}`,
     queueLabel: 'AI canvas annotation queue',
@@ -203,12 +208,14 @@ export function addAnnotation(
   note = '',
   position?: Point,
 ): AiAnnotation | null {
+  if (aiWriteBlocked(editor)) return null
   const doc = editor.state.doc
   const node = doc.nodes[nodeId]
   if (!node) return null
+  const pageId = findNodePageId(editor, nodeId) ?? editor.state.page
+  if (isProtectedPage(doc, pageId)) return null
   const current = stateForDocument(doc.id)
   if (current.items.length >= MAX_ANNOTATION_QUEUE_ITEMS) return null
-  const pageId = findNodePageId(editor, nodeId) ?? editor.state.page
   const anchor = position && Number.isFinite(position.x) && Number.isFinite(position.y)
     ? position
     : annotationLocalAnchor(node.width, node.height)
@@ -227,6 +234,7 @@ export function addAnnotation(
 }
 
 export function addAnnotationsForSelection(editor: Editor): { added: number; skipped: number } {
+  if (aiWriteBlocked(editor)) return { added: 0, skipped: editor.state.selection.length }
   const doc = editor.state.doc
   const current = stateForDocument(doc.id)
   let room = Math.max(0, MAX_ANNOTATION_QUEUE_ITEMS - current.items.length)
@@ -241,8 +249,9 @@ export function addAnnotationsForSelection(editor: Editor): { added: number; ski
     seen.add(id)
     const node = doc.nodes[id]
     if (!node) continue
-    if (room === 0) { skipped += 1; continue }
     const pageId = findNodePageId(editor, id) ?? editor.state.page
+    if (isProtectedPage(doc, pageId)) { skipped += 1; continue }
+    if (room === 0) { skipped += 1; continue }
     const item: AiAnnotation = {
       id: `ai-ann-${crypto.randomUUID()}`,
       pageId,
@@ -358,6 +367,7 @@ export function annotationQueuePrompt(editor: Editor, items: readonly AiAnnotati
 
 export function sendAnnotationQueue(editor: Editor, locale: InterfaceLocale): AnnotationQueueSendResult {
   const copy = annotationQueueCopy(locale)
+  if (aiWriteBlocked(editor)) return { sent: false, reason: copy.readOnlyBlocked }
   const current = stateForDocument(editor.state.doc.id)
   if (current.items.length === 0) return { sent: false, reason: copy.empty }
   const issues = annotationQueueIssues(editor, current.items, locale)

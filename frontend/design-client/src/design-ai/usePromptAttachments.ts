@@ -78,6 +78,7 @@ export function usePromptAttachments({
 }): PromptAttachmentsController {
   const [attachments, setAttachments] = useState<PromptAttachment[]>([])
   const mounted = useRef(true)
+  const clearGeneration = useRef(0)
   useEffect(() => {
     mounted.current = true
     return () => { mounted.current = false }
@@ -103,6 +104,8 @@ export function usePromptAttachments({
   const addFiles = useCallback(async (input: FileList | readonly File[]) => {
     const incoming = Array.from(input)
     if (!incoming.length) return
+    const generation = clearGeneration.current
+    const isCurrent = () => mounted.current && clearGeneration.current === generation
     const notices: string[] = []
     let sawVideoUnavailable = false
     let sawUnsupported = false
@@ -192,7 +195,7 @@ export function usePromptAttachments({
           if (!read) throw new PromptAttachmentError('attachment_read_failed', 'Image read did not start')
           if (!read.ok) throw read.error
           const data = read.data
-          if (!mounted.current) return
+          if (!isCurrent()) return
           addAttachments([{
             id: newAttachmentId(),
             kind: 'image',
@@ -205,7 +208,7 @@ export function usePromptAttachments({
           continue
         }
         const bytes = await readFileBytes(file)
-        if (!mounted.current) return
+        if (!isCurrent()) return
         if (kind === 'pdf') {
           if (!isPdfSignature(bytes)) throw new PromptAttachmentError('attachment_pdf_invalid', 'Invalid PDF')
           const extracted = extractPdfText(bytes)
@@ -228,11 +231,12 @@ export function usePromptAttachments({
           const extracted = await extractVideoFrames(new Blob([bytesForFile(bytes)], { type: file.type || 'video/mp4' }), {
             maxFrames: videoFrameBudgets.get(file) ?? 1,
           })
-          if (!mounted.current) return
+          if (!isCurrent()) return
           let transcript: string | undefined
           let transcriptStatus: 'transcribed' | 'unavailable' | undefined
           if (desktop?.designAttachments?.transcribeAudio) {
             const result = await desktop.designAttachments.transcribeAudio({ name: file.name || 'video', mimeType: file.type || 'video/mp4', bytes }).catch(() => null)
+            if (!isCurrent()) return
             if (result?.status === 'ok') {
               transcript = truncateText(result.text, 40_000)
               transcriptStatus = 'transcribed'
@@ -257,6 +261,7 @@ export function usePromptAttachments({
           let transcriptStatus: 'transcribed' | 'unavailable' = 'unavailable'
           if (desktop?.designAttachments?.transcribeAudio) {
             const result = await desktop.designAttachments.transcribeAudio({ name: file.name || 'audio', mimeType: file.type || 'audio/mpeg', bytes }).catch(() => null)
+            if (!isCurrent()) return
             if (result?.status === 'ok' && typeof result.text === 'string') {
               transcript = truncateText(result.text, 40_000)
               transcriptStatus = 'transcribed'
@@ -264,9 +269,10 @@ export function usePromptAttachments({
               setError(copy.audioFailed)
             }
           } else {
+            if (!isCurrent()) return
             setError(copy.audioUnavailable)
           }
-          if (!mounted.current) return
+          if (!isCurrent()) return
           addAttachments([{
             id: newAttachmentId(),
             kind: 'audio',
@@ -280,7 +286,7 @@ export function usePromptAttachments({
           continue
         }
         const decoded = decodeTextAttachmentBytes(bytes)
-        if (!mounted.current) return
+        if (!isCurrent()) return
         addAttachments([{
           id: newAttachmentId(),
           kind,
@@ -292,7 +298,7 @@ export function usePromptAttachments({
           truncated: decoded.truncated,
         }])
       } catch (error) {
-        if (!mounted.current) return
+        if (!isCurrent()) return
         if (error instanceof PromptAttachmentError) {
           if (error.code === 'attachment_pdf_invalid') setError(copy.pdfInvalid)
           else if (error.code === 'attachment_pdf_encrypted') setError(copy.pdfEncrypted)
@@ -312,10 +318,18 @@ export function usePromptAttachments({
 
   const appendToolImages = useCallback((images: readonly ToolExecutionImage[]) => {
     const current = countPromptAttachments(attachmentsRef.current)
-    const room = Math.max(0, MAX_IMAGE_ATTACHMENTS - countVisualAttachmentSlots(attachmentsRef.current))
+    const visualRoom = Math.max(0, MAX_IMAGE_ATTACHMENTS - countVisualAttachmentSlots(attachmentsRef.current))
+    const totalRoom = Math.max(0, MAX_PROMPT_ATTACHMENTS - current.total)
+    const room = Math.min(visualRoom, totalRoom)
     const accepted = images.slice(0, room)
     const overflow = images.length - accepted.length
-    if (overflow > 0) setError(attachmentNotice(locale, 'overflow', 'image', 0, current))
+    if (overflow > 0) {
+      setError(
+        totalRoom < visualRoom
+          ? copy.totalOverflow
+          : attachmentNotice(locale, 'overflow', 'image', 0, current),
+      )
+    }
     if (accepted.length) {
       addAttachments(accepted.map(image => ({
         id: newAttachmentId(),
@@ -329,12 +343,16 @@ export function usePromptAttachments({
       if (overflow === 0) setError('')
     }
     return { accepted: accepted.length, overflow }
-  }, [addAttachments, locale, setError])
+  }, [addAttachments, copy, locale, setError])
 
   const removeAttachment = useCallback((id: string) => {
     setAttachments(prev => prev.filter(item => item.id !== id))
   }, [])
-  const clearAttachments = useCallback(() => { setAttachments([]) }, [])
+  const clearAttachments = useCallback(() => {
+    clearGeneration.current += 1
+    attachmentsRef.current = []
+    setAttachments([])
+  }, [])
 
   return { attachments, counts, addFiles, appendToolImages, removeAttachment, clearAttachments, setAttachments }
 }
