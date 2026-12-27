@@ -40,6 +40,15 @@ export function isAppResource(value) {
   }
 }
 
+const SAFE_SUBRESOURCE_DATA_URL_RE = /^data:(?:image\/(?:png|jpeg|jpg|webp|gif|avif|svg\+xml|x-icon|vnd\.microsoft\.icon)|font\/(?:woff2?|ttf|otf)|application\/(?:font-woff2?|x-font-ttf|x-font-woff|vnd\.ms-fontobject))(?:;[a-z0-9.+-]+(?:=[a-z0-9.+-]+)?)*,/i
+
+/** Allow only static image/font data: subresources; never HTML, XHTML, JS, or frame navigations. */
+export function isSafeSubresourceDataUrl(url, resourceType) {
+  if (typeof url !== 'string') return false
+  if (resourceType === 'mainFrame' || resourceType === 'subFrame') return false
+  return SAFE_SUBRESOURCE_DATA_URL_RE.test(url)
+}
+
 export function assertSender(event, window) {
   if (
     !window ||

@@ -1111,7 +1111,7 @@ register('set-edit-history', value => {
 register('set-interface-mode', value => {
   const update = parseInterfaceModeUpdate(value, {
     ...sketchViewMenuState(), sketchPause: sketchSmartLayoutPause,
-    figmaView, figmaReview, editHistory, shortcutOverrides,
+    figmaView, figmaReview, editHistory, shortcutProfile, shortcutOverrides,
   })
   const modeChanged = update.mode !== interfaceMode
   // Older renderers only send a layout name. Use that layout's default on
