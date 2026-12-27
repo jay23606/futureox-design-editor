@@ -861,8 +861,14 @@ describe('Issues #3145–#3164 end-to-end regressions', () => {
     const redRowsDefault = mount.querySelectorAll('.selection-color-row[data-selection-color="#ff0000"]')
     expect(redRowsDefault.length).toBe(2)
 
-    // Turn ON Combine Opacity via settings checkbox
-    const combineBox = mount.querySelector<HTMLInputElement>('input[aria-label="Combine Opacity"]')!
+    // Turn ON Combine Opacity via portaled settings menu checkbox
+    const settingsDetails = mount.querySelector<HTMLDetailsElement>('.sketch-selection-color-settings')!
+    expect(settingsDetails).not.toBeNull()
+    await act(async () => {
+      settingsDetails.open = true
+      settingsDetails.dispatchEvent(new Event('toggle'))
+    })
+    const combineBox = document.querySelector<HTMLInputElement>('input[aria-label="Combine Opacity"]')!
     expect(combineBox).not.toBeNull()
     await act(async () => { combineBox.click() })
     await rerender()
@@ -874,13 +880,22 @@ describe('Issues #3145–#3164 end-to-end regressions', () => {
     expect(varRowsCombined.length).toBe(2)
 
     // Dragging combined opacity slider down by 20% shifts 100% -> 80% and 50% -> 30% (preserves 50% gap!)
-    const slider = redRowsCombined[0].querySelector<HTMLInputElement>('input.sketch-selection-opacity-slider')!
+    const slider = redRowsCombined[0].querySelector<HTMLElement>('[role="slider"].sketch-selection-opacity-slider')!
     expect(slider).not.toBeNull()
-    expect(Number(slider.value)).toBe(75)
+    expect(Number(slider.getAttribute('aria-valuenow'))).toBe(75)
+    vi.spyOn(slider, 'getBoundingClientRect').mockReturnValue({
+      left: 0, top: 0, right: 100, bottom: 18, width: 100, height: 18, x: 0, y: 0, toJSON() {},
+    })
     await act(async () => {
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
-      setter.call(slider, '55')
-      slider.dispatchEvent(new Event('change', { bubbles: true }))
+      const down = new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 75, clientY: 9, button: 0 })
+      Object.defineProperty(down, 'pointerId', { value: 1 })
+      slider.dispatchEvent(down)
+      const move = new MouseEvent('pointermove', { bubbles: true, cancelable: true, clientX: 55, clientY: 9, button: 0 })
+      Object.defineProperty(move, 'pointerId', { value: 1 })
+      window.dispatchEvent(move)
+      const up = new MouseEvent('pointerup', { bubbles: true, cancelable: true, clientX: 55, clientY: 9, button: 0 })
+      Object.defineProperty(up, 'pointerId', { value: 1 })
+      window.dispatchEvent(up)
     })
     expect(editor.state.doc.nodes[r1.id].fills[0].opacity).toBeCloseTo(0.8, 2)
     expect(editor.state.doc.nodes[r2.id].fills[0].opacity).toBeCloseTo(0.3, 2)
