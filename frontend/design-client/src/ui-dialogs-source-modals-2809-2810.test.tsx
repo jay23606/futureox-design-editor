@@ -325,8 +325,8 @@ test('#2810.1 SpecificationDialog insert title/primary button & CheckDesignsPane
       onClose={() => {}}
     />,
   ))
-  expect(mount.querySelector('h2')?.textContent).toBe('Insert specification')
-  const saveBtn = [...mount.querySelectorAll('button')].find(b => b.textContent === 'Save')!
+  expect(document.querySelector('.specification-editor h2')?.textContent).toBe('Insert specification')
+  const saveBtn = [...document.querySelectorAll('.specification-editor button')].find(b => b.textContent === 'Save')!
   expect(saveBtn.classList.contains('primary')).toBe(true)
 
   // CheckDesignsPanel in Chinese with low-contrast text on white frame -> Chinese WCAG message & primary Apply all.

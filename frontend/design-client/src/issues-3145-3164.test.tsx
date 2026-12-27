@@ -468,10 +468,10 @@ describe('Issues #3145–#3164 end-to-end regressions', () => {
         />,
       )
     })
-    const page0Check = mount.querySelector<HTMLInputElement>('[data-testid="tiff-page-option-0"] input')!
-    const modeSelect = mount.querySelector<HTMLButtonElement>('button[aria-label="Import TIFF pages as"]')!
+    const page0Check = document.querySelector<HTMLInputElement>('[data-testid="tiff-page-option-0"] input')!
+    const modeSelect = document.querySelector<HTMLButtonElement>('button[aria-label="Import TIFF pages as"]')!
     expect(modeSelect).not.toBeNull()
-    const confirmBtn = mount.querySelector<HTMLButtonElement>('[data-testid="tiff-page-picker-confirm"]')!
+    const confirmBtn = document.querySelector<HTMLButtonElement>('[data-testid="tiff-page-picker-confirm"]')!
     await act(async () => { page0Check.click() })
     await act(async () => { modeSelect.click() })
     const frameOption = document.querySelector<HTMLButtonElement>('[role="listbox"][aria-label="Import TIFF pages as"] [role="option"][data-value="frames"]')!
@@ -508,14 +508,14 @@ describe('Issues #3145–#3164 end-to-end regressions', () => {
         await act(async () => root.render(<TiffPagePickerDialog editor={editor}
           request={{fileName: 'history.tiff', data, pages, anchor: { x: 100, y: 100 }}}
           locale="en" onClose={onClose} />))
-        const mode = mount.querySelector<HTMLButtonElement>('button[aria-label="Import TIFF pages as"]')!
+        const mode = document.querySelector<HTMLButtonElement>('button[aria-label="Import TIFF pages as"]')!
         expect(mode).not.toBeNull()
         await act(async () => { mode.click() })
         const option = document.querySelector<HTMLButtonElement>(`[role="listbox"][aria-label="Import TIFF pages as"] [role="option"][data-value="${importAs}"]`)!
         expect(option).not.toBeNull()
         await act(async () => { option.click() })
         expect(mode.textContent).toContain(importAs === 'frames' ? 'Frames (Artboards)' : 'Image layers')
-        const confirm = mount.querySelector<HTMLButtonElement>('[data-testid="tiff-page-picker-confirm"]')!
+        const confirm = document.querySelector<HTMLButtonElement>('[data-testid="tiff-page-picker-confirm"]')!
         await act(async () => { confirm.click(); await new Promise(r => setTimeout(r, 30)) })
         const ids = [...editor.state.selection]
         expect(onClose).toHaveBeenCalledTimes(1)
@@ -546,15 +546,17 @@ describe('Issues #3145–#3164 end-to-end regressions', () => {
         await act(async () => root.render(<TiffPagePickerDialog editor={editor}
           request={{fileName: 'reject.tiff', data, pages, anchor: {x:100,y:100}}}
           locale={locale} onClose={onClose} />))
-        editor.setMutationRestriction('TIFF document is read-only')
-        const confirm = mount.querySelector<HTMLButtonElement>('[data-testid="tiff-page-picker-confirm"]')!
+        await act(async () => { editor.setMutationRestriction('TIFF document is read-only') })
+        const confirm = document.querySelector<HTMLButtonElement>('[data-testid="tiff-page-picker-confirm"]')!
+        expect(confirm.disabled).toBe(true)
         await act(async () => { confirm.click(); await new Promise(r => setTimeout(r, 30)) })
         expect(editor.state.doc).toBe(original)
         expect(editor.state.selection).toEqual([])
         expect(editor.canUndo).toBe(false)
         expect(onClose).not.toHaveBeenCalled()
-        expect(mount.querySelector('[role="alert"]')?.textContent).toContain('TIFF document is read-only')
-        editor.setMutationRestriction(undefined)
+        expect(document.querySelector('[data-testid="tiff-page-picker-dialog"] [role="alert"]')?.textContent).toContain('TIFF document is read-only')
+        await act(async () => { editor.setMutationRestriction(undefined) })
+        expect(confirm.disabled).toBe(false)
         await act(async () => { confirm.click(); await new Promise(r => setTimeout(r, 30)) })
         expect(onClose).toHaveBeenCalledTimes(1)
         expect(editor.state.selection).toHaveLength(2)

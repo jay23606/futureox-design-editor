@@ -509,12 +509,12 @@ describe('#6789 P1: ColorPanel (all 4 tabs), SpecificationDialog, HDR rejection 
       )
     })
 
-    expect(currentHost.querySelector('[data-testid="specification-readonly-notice"]')?.textContent).toContain('view-only')
-    expect(currentHost.querySelector<HTMLInputElement>('input')?.disabled).toBe(true)
-    expect(currentHost.querySelector<HTMLTextAreaElement>('textarea')?.disabled).toBe(true)
-    expect(buttonByText(currentHost, 'Save')?.disabled).toBe(true)
-    expect(buttonByText(currentHost, 'Export Markdown')?.disabled).toBe(false)
-    expect(buttonByText(currentHost, 'Cancel')?.disabled).toBe(false)
+    expect(document.querySelector('[data-testid="specification-readonly-notice"]')?.textContent).toContain('view-only')
+    expect(document.querySelector<HTMLInputElement>('.specification-editor input')?.disabled).toBe(true)
+    expect(document.querySelector<HTMLTextAreaElement>('.specification-editor textarea')?.disabled).toBe(true)
+    expect(buttonByText(document, 'Save')?.disabled).toBe(true)
+    expect(buttonByText(document, 'Export Markdown')?.disabled).toBe(false)
+    expect(buttonByText(document, 'Cancel')?.disabled).toBe(false)
   })
 
   test('App.tsx File menu Color & HDR entry and insertSpecification enforce figmaDev and editor.readOnly', () => {
@@ -572,26 +572,27 @@ describe('#6848 P1: TextLinkDialog / text-create-link and text-case-* read-only 
 
     // Open dialog while writable, type a valid URL, then editor becomes read-only before confirm.
     await act(async () => { requestTextLinkDialog(editor, [txt.id], '') })
-    const dialog = currentHost.querySelector('.text-link-dialog')
+    const dialog = document.querySelector('.text-link-dialog')
     expect(dialog).not.toBeNull()
-    const input = currentHost.querySelector<HTMLInputElement>('.text-link-dialog input')
+    const input = document.querySelector<HTMLInputElement>('.text-link-dialog input')
     expect(input).not.toBeNull()
     await act(async () => { setFieldValue(input as HTMLInputElement, 'https://futureox.design/docs') })
 
-    editor.setMutationRestriction('开发模式只能查看，不能修改文档', 'figma-dev')
-    const confirmBtn = buttonByText(currentHost, '确定')
+    await act(async () => { editor.setMutationRestriction('开发模式只能查看，不能修改文档', 'figma-dev') })
+    const confirmBtn = buttonByText(document, '确定')
+    expect(confirmBtn?.disabled).toBe(true)
     await act(async () => { confirmBtn?.click() })
 
     // Dialog MUST remain open, URL MUST NOT be discarded, and alert MUST be shown!
-    expect(currentHost.querySelector('.text-link-dialog')).not.toBeNull()
-    expect(currentHost.querySelector<HTMLInputElement>('.text-link-dialog input')?.value).toBe('https://futureox.design/docs')
-    expect(currentHost.querySelector('[role="alert"]')?.textContent).toContain('开发模式')
+    expect(document.querySelector('.text-link-dialog')).not.toBeNull()
+    expect(document.querySelector<HTMLInputElement>('.text-link-dialog input')?.value).toBe('https://futureox.design/docs')
+    expect(document.querySelector('.text-link-dialog [role="alert"]')?.textContent).toContain('开发模式')
     expect(editor.state.doc.nodes[txt.id].textRuns).toBeUndefined()
 
     // Once writable again, confirming succeeds and closes the dialog.
-    editor.setMutationRestriction(undefined, 'figma-dev')
-    await act(async () => { buttonByText(currentHost, '确定')?.click() })
-    expect(currentHost.querySelector('.text-link-dialog')).toBeNull()
+    await act(async () => { editor.setMutationRestriction(undefined, 'figma-dev') })
+    await act(async () => { buttonByText(document, '确定')?.click() })
+    expect(document.querySelector('.text-link-dialog')).toBeNull()
     expect(editor.state.doc.nodes[txt.id].textRuns?.[0]?.link).toBe('https://futureox.design/docs')
   })
 
