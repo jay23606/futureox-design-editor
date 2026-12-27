@@ -2,7 +2,7 @@ import type { InterfaceLocale } from './interface-preference'
 import { localizedToolCommands, unavailableReason } from './tool-registry'
 /** Ephemeral UI metadata only. Never serialize into a document or history label. */
 export type OperationStatus =
-  | { key: 'flattenSameParent' | 'flattenUnsupported' | 'flattenNoShapes' | 'flattenNoOutline' | 'geometrySelection' | 'geometrySameParent' | 'geometryReadOnly' | 'geometryLocked' | 'geometryRepeatUnsupported' | 'geometryMaskUnsupported' }
+  | { key: 'flattenSameParent' | 'flattenUnsupported' | 'flattenNoShapes' | 'flattenNoOutline' | 'divideNoOutline' | 'geometryInvalidTransform' | 'geometrySelection' | 'geometrySameParent' | 'geometryReadOnly' | 'geometryLocked' | 'geometryRepeatUnsupported' | 'geometryMaskUnsupported' }
   | { key: 'flattenLimit'; limit: number }
   | { key: 'confirmChanged' | 'librarySaved' | 'revisionRestoredWithChanges' | 'revisionRestoredCanvasKept' | 'localCopySavedWithChanges' | 'readChanged' | 'openHandleUnavailable' | 'copyRecovered' | 'closePendingCalculation' | 'closeChanged' | 'fileOperationBusy' | 'saveDuringDrag' | 'diskFileChanged' | 'noDiskVersion' | 'restoreDuringDrag' | 'diskRestored' | 'switchDuringDrag' }
   | { key: 'exportPreviewGenerating' | 'exportFileReady' | 'sketchExportGenerating' | 'sketchExportReadyCompatibility' | 'sketchExportReadyStaticGrid' | 'openBlockedActiveOperation' | 'imageImportBlockedActiveOperation' | 'designImportComplete' | 'finishOrCancelDrag' | 'propertiesCopied' | 'sharedFontStyleNeedsLocalOverride' | 'instanceDetachHint' | 'repeatInstanceProtected' | 'importInputTooLarge' | 'importInputInvalid' | 'openCanvasBeforeImageImport' | 'figExportGenerating' | 'exportCancelled' | 'exportDiscarded' | 'exportBusy' | 'exportBlocked' | 'exportStaleRefusal' | 'devModeReadOnly' | 'devModeCannotImportImages' | 'eyedropperLockedTarget' | 'eyedropperUnsupportedTarget' | 'saveBlockedObserver' | 'saveBlockedReadonlyFile' | 'detachTabWindowUnavailable' | 'detachTabWindowSaveBlocked' | 'detachTabWindowClosePending' | 'mergeWindowsUnavailable' | 'mergeWindowsBusy' | 'mergeWindowsCancelled' | 'mergeWindowsTabsIncomplete' | 'imageReduceReadOnly' | 'imageReduceNoImages' | 'imageReduceSelectLayers' | 'textPathRequiresContinuousPath' | 'bitmapEditLayerRequired' | 'sketchFitRequiresLayout' }
@@ -37,6 +37,8 @@ export function operationStatusText(raw: string, presentation: MessagePresentati
     case 'flattenUnsupported': return 'Slices and components cannot be flattened.'
     case 'flattenNoShapes': return 'Select a shape to flatten.'
     case 'flattenNoOutline': return 'Flattening produced no outline.'
+    case 'divideNoOutline': return 'Divide produced no outlines.'
+    case 'geometryInvalidTransform': return 'Parent transform is singular and cannot be used for geometry operations.'
     case 'geometrySelection': return 'Select a shape or vector layer.'
     case 'geometrySameParent': return 'Select layers in the same container for this operation.'
     case 'geometryReadOnly': return 'Read-only document cannot be modified.'
