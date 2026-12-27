@@ -68,6 +68,7 @@ test('#6037 Shift+X swaps image fills, bound paints and frame tints while remapp
 })
 
 test('#6037 Shift+X pairs only enabled rows top-down and normalizes translucent fill gradients to opaque borders', () => {
+  interfacePreference.set({ uiMode: 'sketch' })
   const doc = blank('Enabled pairing')
   doc.schemaVersion = 8
   const rect = node('rectangle', 0, 0, 100, 100)
@@ -98,7 +99,7 @@ test('#6037 Shift+X pairs only enabled rows top-down and normalizes translucent 
     expect(out.strokes[1].visible).toBe(true)
     expect(out.strokes[1].paint).toMatchObject({ kind: 'linear', color: '#ff0000', opacity: 1, stops: [{ offset: 0, color: '#ff0000' }, { offset: 1, color: '#0000ff' }] })
     expect(out.strokes[2].paint).toMatchObject({ kind: 'solid', color: '#00ff00' })
-  } finally { editor.dispose() }
+  } finally { editor.dispose(); interfacePreference.reset() }
 })
 
 test('#6037 toggling fills restores rows when a layer starts with every fill disabled', () => {
