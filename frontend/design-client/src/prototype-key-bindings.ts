@@ -133,7 +133,7 @@ function ownedPrototypeInteractionList(doc: DesignDocument, nodeId: string): Int
       ? (doc.nodes[origin.owner]?.instance?.overrides?.[origin.key] ?? doc.nodes[origin.owner]?.instance?.overrides?.[origin.source])
       : node.instance?.overrides?.['$root']
     const raw = fields && Object.hasOwn(fields, 'prototypeInteractions') ? fields.prototypeInteractions : undefined
-    if (Array.isArray(raw) && (origin || raw.length)) return raw as Interaction[]
+    if (Array.isArray(raw)) return raw as Interaction[]
   }
   return doc.prototype?.interactions[nodeId]
 }
@@ -156,19 +156,18 @@ export function writePrototypeInteractionKey(
   if (!node || !event || event.trigger !== 'key') return false
   const listIndex = list ? list.indexOf(event) : -1
   const resolvedIndex = listIndex >= 0 ? listIndex : index
+  if (!Number.isInteger(resolvedIndex) || resolvedIndex < 0) return false
   const map = parseExtendedKeyMap(readSketchNodeBinding(doc, node, PROTOTYPE_EXTENDED_KEYS_BINDING))
   if (isKernelPrototypeKey(canonical)) {
     event.key = canonical
-    if (Number.isInteger(resolvedIndex) && resolvedIndex >= 0) delete map[String(resolvedIndex)]
+    delete map[String(resolvedIndex)]
     writeExtendedKeyMap(doc, nodeId, map)
     return true
   }
   const split = splitPrototypeKey(canonical)
   event.key = split && isKernelPrototypeKey(split.baseKey) ? split.baseKey : 'Enter'
-  if (Number.isInteger(resolvedIndex) && resolvedIndex >= 0) {
-    map[String(resolvedIndex)] = canonical
-    writeExtendedKeyMap(doc, nodeId, map)
-  }
+  map[String(resolvedIndex)] = canonical
+  writeExtendedKeyMap(doc, nodeId, map)
   return true
 }
 

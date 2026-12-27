@@ -536,14 +536,8 @@ fn decode_data_url_image(data_url: &str) -> Result<Vec<u8>, Error> {
 }
 
 fn encode_network_blob(net: &Network, vertex_styles: Option<&[u32]>, include_regions: bool) -> Result<Vec<u8>, Error> {
-    let mut v_index = HashMap::with_capacity(net.vertices.len());
-    for (idx, v) in net.vertices.iter().enumerate() {
-        v_index.insert(v.id.as_str(), idx as u32);
-    }
-    let mut e_index = HashMap::with_capacity(net.edges.len());
-    for (idx, e) in net.edges.iter().enumerate() {
-        e_index.insert(e.id.as_str(), idx as u32);
-    }
+    let v_index: HashMap<_, _> = net.vertices.iter().enumerate().map(|(i, v)| (v.id.as_str(), i as u32)).collect();
+    let e_index: HashMap<_, _> = net.edges.iter().enumerate().map(|(i, e)| (e.id.as_str(), i as u32)).collect();
 
     // Build closed region loops if any exist so fill_rule ("evenodd" vs "nonzero") roundtrips faithfully.
     let mut region_loops: Vec<Vec<u32>> = Vec::new();
@@ -588,6 +582,11 @@ fn encode_network_blob(net: &Network, vertex_styles: Option<&[u32]>, include_reg
         return Err(Error::Unsupported(
             "FIG export cannot preserve a vector network with every fill face cleared".into(),
         ));
+    }
+    if include_regions && region_loops.is_empty()
+        && let Some(open) = crate::fig_geometry::open_region_indices(net, &v_index, &e_index)
+    {
+        region_loops.push(open);
     }
     let nr = u32::from(!region_loops.is_empty());
     let mut out = Vec::with_capacity(12 + net.vertices.len() * 12 + net.edges.len() * 28);
