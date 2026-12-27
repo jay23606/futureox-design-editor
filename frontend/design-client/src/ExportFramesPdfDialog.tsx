@@ -1,5 +1,6 @@
 import { zipSync } from 'fflate'
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { AppSelect } from './AppSelect'
 import { desktopBridge } from './desktop'
 import { desktopPet } from './desktop-pet'
@@ -56,7 +57,7 @@ export function ExportFramesPdfDialog({ editor, onClose }: { editor: Editor; onC
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('')
   const [dropTarget, setDropTarget] = useState<string>()
-  const drag = useRef<{ frameId: string; pointerId: number } | null>(null)
+  const drag = useRef<{ frameId: string; pointerId: number; target: HTMLButtonElement } | null>(null)
   const list = useRef<HTMLDivElement>(null)
   const abortRef = useRef<AbortController | null>(null)
   const backdrop = useRef<HTMLDivElement>(null)
@@ -100,11 +101,8 @@ export function ExportFramesPdfDialog({ editor, onClose }: { editor: Editor; onC
     if (previousScope.current !== scope) {
       previousScope.current = scope
       setManualOrder(null)
-      setCheckedIds(previous => {
-        if (selectionTouched.current && previous.size === 0) return previous
-        selectionTouched.current = false
-        return new Set(eligible)
-      })
+      selectionTouched.current = false
+      setCheckedIds(new Set(eligible))
       return
     }
     setCheckedIds(previous => {
@@ -181,15 +179,50 @@ export function ExportFramesPdfDialog({ editor, onClose }: { editor: Editor; onC
     return element.closest<HTMLElement>('.dialog-body') ?? element
   }
 
+  const clearDrag = useCallback(() => {
+    const active = drag.current
+    if (!active) return
+    drag.current = null
+    setDropTarget(undefined)
+    try {
+      if (active.target.hasPointerCapture?.(active.pointerId)) {
+        active.target.releasePointerCapture(active.pointerId)
+      }
+    } catch (error) {
+      void error
+    }
+  }, [])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    window.addEventListener('blur', clearDrag)
+    return () => {
+      window.removeEventListener('blur', clearDrag)
+      clearDrag()
+    }
+  }, [clearDrag])
+
+  useEffect(() => {
+    if (busy) clearDrag()
+  }, [busy, clearDrag])
+
   function finishDrag(event: PointerEvent, drop = false) {
     const active = drag.current
     if (active?.pointerId !== event.pointerId) return
     drag.current = null
     setDropTarget(undefined)
+    try {
+      if (active.target.hasPointerCapture?.(active.pointerId)) {
+        active.target.releasePointerCapture(active.pointerId)
+      }
+    } catch (error) {
+      void error
+    }
     if (drop && !busy) moveFrame(active.frameId, frameAtPoint(event))
   }
 
   const handleCancel = () => {
+    clearDrag()
     const controller = abortRef.current
     abortRef.current = null
     controller?.abort()
@@ -292,11 +325,12 @@ export function ExportFramesPdfDialog({ editor, onClose }: { editor: Editor; onC
     }
   }
 
-  return (
+  const dialog = (
     <div
       ref={backdrop}
       className="modal-backdrop"
       onPointerDown={event => {
+        event.stopPropagation()
         if (event.target === event.currentTarget) handleCancel()
       }}
     >
@@ -564,9 +598,11 @@ export function ExportFramesPdfDialog({ editor, onClose }: { editor: Editor; onC
                       aria-label={tx(`调整 ${frame.name} 的顺序，使用方向键`, `Reorder ${frame.name} with the arrow keys`)}
                       onPointerDown={event => {
                         if (busy || drag.current || event.button !== 0 || !event.isPrimary) return
-                        event.currentTarget.setPointerCapture(event.pointerId)
-                        drag.current = { frameId: frame.id, pointerId: event.pointerId }
+                        event.currentTarget.setPointerCapture?.(event.pointerId)
+                        drag.current = { frameId: frame.id, pointerId: event.pointerId, target: event.currentTarget }
                       }}
+                      onLostPointerCapture={event => finishDrag(event)}
+                      onLostPointerCaptureCapture={event => finishDrag(event)}
                       onKeyDown={event => {
                         if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
                         event.preventDefault()
@@ -617,4 +653,5 @@ export function ExportFramesPdfDialog({ editor, onClose }: { editor: Editor; onC
       </section>
     </div>
   )
+  return typeof document !== 'undefined' ? createPortal(dialog, document.body) : dialog
 }
