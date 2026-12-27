@@ -38,6 +38,34 @@ export function detachTextPath(node: DesignNode) {
   delete node.textPath
 }
 
+/** Clear `sketchTextPathSource` bindings pointing at deleted or rasterized
+ * source nodes across both top-level nodes and component instance overrides,
+ * preserving any existing baked `textPath` geometry snapshot on the text layer. */
+export function pruneDeletedTextPathSources(doc: DesignDocument, removed: ReadonlySet<string>): void {
+  if (!removed.size) return
+  for (const candidate of Object.values(doc.nodes)) {
+    const sourceId = linkedTextPathSourceId(candidate)
+    if (sourceId && removed.has(sourceId)) {
+      clearTextPathSource(candidate)
+    }
+    const overrides = candidate.instance?.overrides
+    if (!overrides) continue
+    for (const [key, fields] of Object.entries(overrides)) {
+      const bindings = fields?.bindings
+      if (!bindings || typeof bindings !== 'object' || Array.isArray(bindings)) continue
+      const record = bindings as Record<string, unknown>
+      const overrideSource = Object.hasOwn(record, TEXT_PATH_SOURCE_BINDING) ? record[TEXT_PATH_SOURCE_BINDING] : undefined
+      if (typeof overrideSource === 'string' && removed.has(overrideSource)) {
+        const nextBindings = { ...record }
+        delete nextBindings[TEXT_PATH_SOURCE_BINDING]
+        if (Object.keys(nextBindings).length) fields.bindings = nextBindings
+        else delete fields.bindings
+        if (!Object.keys(fields).length) delete overrides[key]
+      }
+    }
+  }
+}
+
 function pathShapeSource(node: DesignNode | undefined): node is DesignNode {
   return !!node && !['text', 'frame', 'section', 'group', 'slice'].includes(node.kind)
 }

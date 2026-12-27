@@ -107,7 +107,7 @@ export function markSketchDocumentLibraryEnabled(doc: DesignDocument, id: string
  * is committed through the normal Editor history before registration. */
 export async function registerCurrentDocumentAsLibrary(editor: Editor, locale: InterfaceLocale, options?: { markAsLibrary?: boolean }): Promise<boolean> {
   const en = locale === 'en'
-  if (!commitPendingEdits(editor)) return false
+  if (editor.readOnly || editor.state.busy || editor.interactionActive || !commitPendingEdits(editor)) return false
   if (options?.markAsLibrary) {
     const result = editor.change(en ? 'Add as Library' : '添加为组件库', draft => {
       setSketchDocumentTypeInDraft(draft, 'library')
@@ -133,7 +133,7 @@ export async function registerCurrentDocumentAsLibrary(editor: Editor, locale: I
         : previous.version + 1
       : 1
     const pkg = { ...probe, version }
-    if (editor.authoredDocument !== document) {
+    if (editor.authoredDocument !== document || editor.readOnly || editor.state.busy || editor.interactionActive) {
       const message = libraryMessage(locale, '文档已更改，请重试', 'The document changed. Try again.')
       editor.notify(message, { key: 'sketchLibraryImportFailed', error: message })
       return false
@@ -654,6 +654,7 @@ export function detachAndUninstallLibrary(editor: Editor, base: DesignDocument, 
  * one transaction so existing instances stay live instead of being detached. */
 export function releaseLibraryKeepingInstances(editor: Editor, base: DesignDocument, id: string, locale: InterfaceLocale) {
   if (
+    editor.readOnly ||
     editor.authoredDocument !== base ||
     editor.interactionActive ||
     editor.state.busy ||
