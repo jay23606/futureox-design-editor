@@ -2915,7 +2915,6 @@ export function createPluginSession(editor: Editor, options: PluginSessionOption
         if (modes.includes(nextName)) throw new PluginApiError('invalid_value', `Mode ${nextName} already exists`)
         ensureRoom()
         commands.push({ type: 'collectionRenameMode', id, mode: currentMode, name: nextName })
-        recordModeRename(id, rawMode, nextName)
         recordModeRename(id, currentMode, nextName)
         markCommandsDirty()
         return null
