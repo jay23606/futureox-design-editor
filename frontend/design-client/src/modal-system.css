@@ -1304,6 +1304,21 @@ fieldset.dialog-card > legend + * {
   accent-color: var(--workspace-accent, #0d99ff);
 }
 
+.modal-card .modal-progress-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--workspace-border, #e3e6ee);
+  overflow: hidden;
+}
+
+.modal-card .modal-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--workspace-accent, #0d99ff);
+  transition: width 120ms ease;
+}
+
 .modal-card > .modal-actions {
   display: flex;
   align-items: center;
