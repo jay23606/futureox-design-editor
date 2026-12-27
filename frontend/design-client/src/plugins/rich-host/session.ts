@@ -521,7 +521,7 @@ export function createPluginSession(editor: Editor, options: PluginSessionOption
       const result = response.result as { completion?: { superseded?: boolean } } | null
       if (result && typeof result === 'object' && result.completion?.superseded)
         throw new PluginApiError('document_changed', 'The document changed while the plugin was running')
-      return response.result
+      if (mutate) resetDraft(); return response.result
     } finally { if (mutate) applying -= 1 }
   }
   function batch(operations: AutomationOp[]) {
@@ -813,7 +813,7 @@ export function createPluginSession(editor: Editor, options: PluginSessionOption
   function flushQueued() {
     if (flushing) return
     if (!commands.length && !pluginStoreDirty && !pendingNotifications.length &&
-        !pendingExpanded.size && !(draft && draft.dirty)) return
+        !pendingExpanded.size && !(draft && draft.dirty)) { if (draft) resetDraft(); return }
     flushing = true
     const queuedNotices = pendingNotifications.splice(0)
     // Only flush preloaded fonts alongside authored document mutations (#4664).
